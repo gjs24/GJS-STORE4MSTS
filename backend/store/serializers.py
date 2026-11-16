@@ -1323,7 +1323,10 @@ class SpecialAccessInviteLinkSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["token", "uses_count", "created_at", "updated_at"]
+        read_only_fields = ["token", "created_at", "updated_at"]
+        extra_kwargs = {
+            "uses_count": {"required": False},
+        }
 
     def get_granted_asset_titles(self, obj):
         try:

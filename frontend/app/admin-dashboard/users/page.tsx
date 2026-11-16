@@ -4,6 +4,8 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import {
   AlertCircle,
+  AlertTriangle,
+  Ban,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -19,11 +21,13 @@ import {
   Mail,
   Phone,
   Plus,
+  RefreshCw,
   Search,
   Send,
   Share2,
   ShieldCheck,
   ShoppingBag,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   User,
@@ -45,10 +49,13 @@ import {
   adminGetSpecialAccessLinks,
   adminCreateSpecialAccessLink,
   adminUpdateSpecialAccessLink,
+  adminRotateSpecialAccessLinkToken,
+  adminRevokeAllLinkClaims,
   adminDeleteSpecialAccessLink,
   adminGetSpecialAccessRequests,
   adminApproveSpecialAccessRequest,
   adminRejectSpecialAccessRequest,
+  adminDisapproveAllRequests,
   type AdminUser,
   type SpecialAccessInviteLink,
   type SpecialAccessClaimRequest
@@ -111,6 +118,33 @@ function UsersManagementContent() {
   const [newLinkExpiresAt, setNewLinkExpiresAt] = useState("");
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [processingRequestId, setProcessingRequestId] = useState<number | null>(null);
+
+  // Edit Existing Special Access Link State
+  const [editingLink, setEditingLink] = useState<SpecialAccessInviteLink | null>(null);
+  const [editLinkTitle, setEditLinkTitle] = useState("");
+  const [editLinkMode, setEditLinkMode] = useState<"APPROVAL" | "AUTO_GRANT">("APPROVAL");
+  const [editLinkAllAccess, setEditLinkAllAccess] = useState(true);
+  const [editLinkAssetIds, setEditLinkAssetIds] = useState<number[]>([]);
+  const [editLinkBoardIds, setEditLinkBoardIds] = useState<string[]>([]);
+  const [editLinkMaxUses, setEditLinkMaxUses] = useState<number>(1);
+  const [editLinkUsesCount, setEditLinkUsesCount] = useState<number>(0);
+  const [editLinkAccessExpiresAt, setEditLinkAccessExpiresAt] = useState("");
+  const [editLinkExpiresAt, setEditLinkExpiresAt] = useState("");
+  const [editLinkAdminNote, setEditLinkAdminNote] = useState("");
+  const [editLinkIsActive, setEditLinkIsActive] = useState(true);
+  const [savingEditLink, setSavingEditLink] = useState(false);
+  const [rotatingTokenId, setRotatingTokenId] = useState<number | null>(null);
+  const [revokingClaimsLinkId, setRevokingClaimsLinkId] = useState<number | null>(null);
+
+  // Enterprise Request Disapproval & Filter State
+  const [requestTab, setRequestTab] = useState<"ALL" | "PENDING" | "APPROVED" | "REJECTED">("PENDING");
+  const [requestSearchQuery, setRequestSearchQuery] = useState("");
+  const [requestLinkFilter, setRequestLinkFilter] = useState<string>("all");
+  const [bulkDisapproving, setBulkDisapproving] = useState(false);
+  const [showBulkDisapproveModal, setShowBulkDisapproveModal] = useState(false);
+  const [bulkDisapproveNote, setBulkDisapproveNote] = useState("Disapproved by administrator");
+  const [disapproveReasonModalReq, setDisapproveReasonModalReq] = useState<SpecialAccessClaimRequest | null>(null);
+  const [singleDisapproveNote, setSingleDisapproveNote] = useState("");
 
   // Edit User Details Modal State
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
@@ -567,6 +601,119 @@ function UsersManagementContent() {
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
   }
 
+  function openEditLinkModal(link: SpecialAccessInviteLink) {
+    setEditingLink(link);
+    setEditLinkTitle(link.title);
+    setEditLinkMode(link.mode);
+    setEditLinkAllAccess(link.is_all_access_free);
+    setEditLinkAssetIds(link.granted_assets || []);
+    setEditLinkBoardIds(link.granted_board_templates || []);
+    setEditLinkMaxUses(link.max_uses ?? 1);
+    setEditLinkUsesCount(link.uses_count ?? 0);
+    setEditLinkAccessExpiresAt(
+      link.access_expires_at ? new Date(link.access_expires_at).toISOString().slice(0, 16) : ""
+    );
+    setEditLinkExpiresAt(
+      link.link_expires_at ? new Date(link.link_expires_at).toISOString().slice(0, 16) : ""
+    );
+    setEditLinkAdminNote(link.admin_note || "");
+    setEditLinkIsActive(link.is_active);
+    loadBoardTemplatesIfNeeded();
+  }
+
+  async function handleUpdateInviteLink(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingLink || !editLinkTitle.trim()) return;
+    setSavingEditLink(true);
+    try {
+      const updated = await adminUpdateSpecialAccessLink(editingLink.id, {
+        title: editLinkTitle.trim(),
+        mode: editLinkMode,
+        is_all_access_free: editLinkAllAccess,
+        granted_asset_ids: editLinkAllAccess ? [] : editLinkAssetIds,
+        granted_board_template_ids: editLinkAllAccess ? [] : editLinkBoardIds,
+        max_uses: Number(editLinkMaxUses) >= 0 ? Number(editLinkMaxUses) : 1,
+        uses_count: Number(editLinkUsesCount) >= 0 ? Number(editLinkUsesCount) : 0,
+        access_expires_at: editLinkAccessExpiresAt ? new Date(editLinkAccessExpiresAt).toISOString() : null,
+        link_expires_at: editLinkExpiresAt ? new Date(editLinkExpiresAt).toISOString() : null,
+        admin_note: editLinkAdminNote.trim(),
+        is_active: editLinkIsActive,
+      });
+      setInviteLinks((prev) => prev.map((item) => (item.id === editingLink.id ? updated : item)));
+      setEditingLink(null);
+      setFeedback({
+        type: "success",
+        message: `✨ Special Access link "${updated.title}" updated successfully!`,
+      });
+    } catch (err: any) {
+      setFeedback({
+        type: "error",
+        message: err?.message || "Failed to update Special Access link.",
+      });
+    } finally {
+      setSavingEditLink(false);
+    }
+  }
+
+  async function handleRotateLinkToken(link: SpecialAccessInviteLink) {
+    if (
+      !window.confirm(
+        `🔄 Rotate token for "${link.title}"?\n\nThis will invalidate the previous shareable URL immediately and generate a brand new link URL. Anyone holding the old URL will no longer be able to use it, while keeping your link's configuration and applicant history.`
+      )
+    )
+      return;
+    setRotatingTokenId(link.id);
+    try {
+      const updated = await adminRotateSpecialAccessLinkToken(link.id);
+      setInviteLinks((prev) => prev.map((item) => (item.id === link.id ? updated : item)));
+      if (editingLink?.id === link.id) {
+        setEditingLink(updated);
+      }
+      copyInviteLink(updated.token);
+      setFeedback({
+        type: "success",
+        message: `🔄 Link token rotated! New link URL generated and copied to your clipboard.`,
+      });
+    } catch (err: any) {
+      setFeedback({
+        type: "error",
+        message: err?.message || "Failed to rotate link token.",
+      });
+    } finally {
+      setRotatingTokenId(null);
+    }
+  }
+
+  async function handleRevokeAllLinkClaims(link: SpecialAccessInviteLink) {
+    if (
+      !window.confirm(
+        `⚠️ Enterprise Revocation: Revoke & Disapprove all claims for "${link.title}"?\n\nThis will:\n1. Instantly revoke VIP special access for all users who claimed this link.\n2. Mark all their claim requests as REJECTED.\n3. Disapprove all pending requests for this link.\n4. Reset the link's uses counter.`
+      )
+    )
+      return;
+    setRevokingClaimsLinkId(link.id);
+    try {
+      const res = await adminRevokeAllLinkClaims(link.id);
+      setInviteLinks((prev) => prev.map((item) => (item.id === link.id ? res.link : item)));
+      if (editingLink?.id === link.id) {
+        setEditingLink(res.link);
+      }
+      loadUsers();
+      loadLinksAndRequests();
+      setFeedback({
+        type: "success",
+        message: `🛡️ ${res.message}`,
+      });
+    } catch (err: any) {
+      setFeedback({
+        type: "error",
+        message: err?.message || "Failed to revoke link claims.",
+      });
+    } finally {
+      setRevokingClaimsLinkId(null);
+    }
+  }
+
   async function handleToggleLinkActive(link: SpecialAccessInviteLink) {
     try {
       const updated = await adminUpdateSpecialAccessLink(link.id, { is_active: !link.is_active });
@@ -581,23 +728,31 @@ function UsersManagementContent() {
     try {
       await adminDeleteSpecialAccessLink(link.id);
       setInviteLinks((prev) => prev.filter((item) => item.id !== link.id));
+      if (editingLink?.id === link.id) {
+        setEditingLink(null);
+      }
     } catch (err: any) {
       setFeedback({ type: "error", message: err?.message || "Could not delete link." });
     }
   }
 
-  async function handleApproveRequest(req: SpecialAccessClaimRequest) {
+  async function handleApproveRequest(req: SpecialAccessClaimRequest, disapproveOthers: boolean = false) {
     setProcessingRequestId(req.id);
     try {
       const updated = await adminApproveSpecialAccessRequest(req.id, {
         send_email_notification: true,
+        disapprove_all_others: disapproveOthers,
+        disapprove_scope: "link",
       });
-      setClaimRequests((prev) => prev.map((r) => (r.id === req.id ? updated : r)));
       loadUsers();
-      loadLinksAndRequests();
+      await loadLinksAndRequests();
       setFeedback({
         type: "success",
         message: `✅ Approved Special Access for ${req.user.username}! ${
+          disapproveOthers && updated.disapproved_other_count
+            ? `(Disapproved ${updated.disapproved_other_count} other pending requests)`
+            : ""
+        } ${
           updated.email_status?.sent ? `Confirmation email sent to ${updated.email_status.recipient}.` : ""
         }`,
       });
@@ -611,29 +766,100 @@ function UsersManagementContent() {
     }
   }
 
-  async function handleRejectRequest(req: SpecialAccessClaimRequest) {
+  async function handleDisapproveRequest(req: SpecialAccessClaimRequest, note?: string) {
     setProcessingRequestId(req.id);
     try {
-      const updated = await adminRejectSpecialAccessRequest(req.id);
+      const wasApproved = req.status === "APPROVED";
+      const updated = await adminRejectSpecialAccessRequest(
+        req.id,
+        note || (wasApproved ? "Access revoked by administrator" : "Disapproved by administrator")
+      );
       setClaimRequests((prev) => prev.map((r) => (r.id === req.id ? updated : r)));
+      if (wasApproved) {
+        loadUsers();
+      }
+      loadLinksAndRequests();
       setFeedback({
         type: "success",
-        message: `Rejected Special Access request from ${req.user.username}.`,
+        message: wasApproved
+          ? `🚫 Revoked and disapproved Special Access for ${req.user.username}.`
+          : `❌ Disapproved Special Access request from ${req.user.username}.`,
       });
     } catch (err: any) {
       setFeedback({
         type: "error",
-        message: err?.message || "Failed to reject request.",
+        message: err?.message || "Failed to disapprove request.",
       });
     } finally {
       setProcessingRequestId(null);
+      setDisapproveReasonModalReq(null);
+      setSingleDisapproveNote("");
     }
   }
+
+  async function handleDisapproveAllPending(linkId?: number) {
+    setBulkDisapproving(true);
+    try {
+      const res = await adminDisapproveAllRequests({
+        invite_link_id: linkId,
+        admin_note: bulkDisapproveNote || "Bulk disapproved by administrator",
+      });
+      await loadLinksAndRequests();
+      setShowBulkDisapproveModal(false);
+      setFeedback({
+        type: "success",
+        message: `🚫 ${res.message}`,
+      });
+    } catch (err: any) {
+      setFeedback({
+        type: "error",
+        message: err?.message || "Failed to bulk disapprove requests.",
+      });
+    } finally {
+      setBulkDisapproving(false);
+    }
+  }
+
+  const handleRejectRequest = handleDisapproveRequest;
 
   const pendingRequests = useMemo(
     () => claimRequests.filter((r) => r.status === "PENDING"),
     [claimRequests]
   );
+
+  const pendingRequestsCount = useMemo(
+    () => claimRequests.filter((r) => r.status === "PENDING").length,
+    [claimRequests]
+  );
+  const approvedRequestsCount = useMemo(
+    () => claimRequests.filter((r) => r.status === "APPROVED").length,
+    [claimRequests]
+  );
+  const rejectedRequestsCount = useMemo(
+    () => claimRequests.filter((r) => r.status === "REJECTED").length,
+    [claimRequests]
+  );
+
+  const filteredClaimRequests = useMemo(() => {
+    return claimRequests.filter((req) => {
+      if (requestTab === "PENDING" && req.status !== "PENDING") return false;
+      if (requestTab === "APPROVED" && req.status !== "APPROVED") return false;
+      if (requestTab === "REJECTED" && req.status !== "REJECTED") return false;
+
+      if (requestLinkFilter !== "all" && String(req.invite_link) !== requestLinkFilter) return false;
+
+      if (requestSearchQuery.trim()) {
+        const q = requestSearchQuery.toLowerCase();
+        const matchUser =
+          req.user.username.toLowerCase().includes(q) || (req.user.email || "").toLowerCase().includes(q);
+        const matchLink = (req.invite_link_title || "").toLowerCase().includes(q);
+        const matchNote = (req.user_note || "").toLowerCase().includes(q);
+        if (!matchUser && !matchLink && !matchNote) return false;
+      }
+
+      return true;
+    });
+  }, [claimRequests, requestTab, requestLinkFilter, requestSearchQuery]);
 
   return (
     <div className="space-y-6">
@@ -1997,6 +2223,25 @@ function UsersManagementContent() {
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
+                              onClick={() => openEditLinkModal(link)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-cyan-500/20 border border-cyan-400/40 px-2.5 py-1 text-xs font-bold text-cyan-200 hover:bg-cyan-500/30"
+                              title="Edit link details, settings and permissions"
+                            >
+                              <Edit size={13} />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={rotatingTokenId === link.id}
+                              onClick={() => handleRotateLinkToken(link)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-violet-500/20 border border-violet-400/40 px-2 py-1 text-xs font-semibold text-violet-200 hover:bg-violet-500/30 disabled:opacity-50"
+                              title="Rotate link token (generates new URL, invalidating old URL immediately)"
+                            >
+                              <RefreshCw size={12} className={rotatingTokenId === link.id ? "animate-spin" : ""} />
+                              <span>Rotate</span>
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => copyInviteLink(link.token)}
                               className="inline-flex items-center gap-1 rounded-lg bg-amber-400/20 border border-amber-400/40 px-2.5 py-1 text-xs font-bold text-amber-200 hover:bg-amber-400/30"
                             >
@@ -2060,65 +2305,723 @@ function UsersManagementContent() {
               )}
             </div>
 
-            {/* Requests History Section */}
-            {claimRequests.length > 0 ? (
-              <div className="space-y-3 border-t border-white/10 pt-4">
-                <h3 className="text-sm font-bold text-white">
-                  Recent Requests & Claims ({claimRequests.length})
-                </h3>
-                <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
-                  {claimRequests.map((req) => (
-                    <div
-                      key={req.id}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/40 p-3 text-xs"
-                    >
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <strong className="text-white">{req.user.username}</strong>
-                          <span className="text-slate-400">{req.user.email}</span>
-                          <Badge
-                            variant={
-                              req.status === "APPROVED"
-                                ? "success"
-                                : req.status === "PENDING"
-                                ? "warning"
-                                : "default"
-                            }
-                          >
-                            {req.status}
-                          </Badge>
-                          <span className="text-slate-400">via {req.invite_link_title}</span>
-                        </div>
-                        {req.user_note ? (
-                          <p className="mt-1 text-amber-200">Note: &ldquo;{req.user_note}&rdquo;</p>
-                        ) : null}
-                      </div>
+            {/* Requests & Claims Section */}
+            <div className="space-y-4 border-t border-white/10 pt-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <span>Requests &amp; Claims Manager</span>
+                    <Badge variant="muted">{claimRequests.length} Total</Badge>
+                  </h3>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Review incoming access requests, approve individuals, or disapprove and revoke access.
+                  </p>
+                </div>
 
-                      {req.status === "PENDING" ? (
-                        <div className="flex items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            disabled={processingRequestId === req.id}
-                            onClick={() => handleApproveRequest(req)}
-                            className="rounded-lg bg-emerald-500 px-3 py-1.5 font-black text-black hover:bg-emerald-400"
-                          >
-                            {processingRequestId === req.id ? "Approving..." : "Approve & Grant"}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={processingRequestId === req.id}
-                            onClick={() => handleRejectRequest(req)}
-                            className="rounded-lg border border-red-400/40 bg-red-500/10 px-2.5 py-1.5 font-semibold text-red-300 hover:bg-red-500/20"
-                          >
-                            Reject
-                          </button>
-                        </div>
-                      ) : null}
-                    </div>
-                  ))}
+                {pendingRequestsCount > 0 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="danger"
+                    onClick={() => setShowBulkDisapproveModal(true)}
+                    className="h-8 text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white shadow-sm flex items-center gap-1.5"
+                  >
+                    <Ban size={13} />
+                    <span>Disapprove All Pending ({pendingRequestsCount})</span>
+                  </Button>
+                ) : null}
+              </div>
+
+              {/* Status Tabs & Filters */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-white/10 bg-black/40 p-2.5">
+                {/* Tabs */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setRequestTab("PENDING")}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 ${
+                      requestTab === "PENDING"
+                        ? "bg-amber-400 text-black shadow-sm"
+                        : "text-slate-400 hover:bg-white/5 hover:text-white"
+                    }`}
+                  >
+                    <span>Pending</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+                        requestTab === "PENDING" ? "bg-black/30 text-black font-black" : "bg-white/10 text-slate-300"
+                      }`}
+                    >
+                      {pendingRequestsCount}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setRequestTab("APPROVED")}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 ${
+                      requestTab === "APPROVED"
+                        ? "bg-emerald-500 text-black shadow-sm"
+                        : "text-slate-400 hover:bg-white/5 hover:text-white"
+                    }`}
+                  >
+                    <span>Approved</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+                        requestTab === "APPROVED" ? "bg-black/30 text-black font-black" : "bg-white/10 text-slate-300"
+                      }`}
+                    >
+                      {approvedRequestsCount}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setRequestTab("REJECTED")}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 ${
+                      requestTab === "REJECTED"
+                        ? "bg-rose-500 text-white shadow-sm"
+                        : "text-slate-400 hover:bg-white/5 hover:text-white"
+                    }`}
+                  >
+                    <span>Disapproved</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+                        requestTab === "REJECTED" ? "bg-black/30 text-white font-black" : "bg-white/10 text-slate-300"
+                      }`}
+                    >
+                      {rejectedRequestsCount}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setRequestTab("ALL")}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 ${
+                      requestTab === "ALL"
+                        ? "bg-white text-black shadow-sm"
+                        : "text-slate-400 hover:bg-white/5 hover:text-white"
+                    }`}
+                  >
+                    <span>All</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+                        requestTab === "ALL" ? "bg-black/30 text-black font-black" : "bg-white/10 text-slate-300"
+                      }`}
+                    >
+                      {claimRequests.length}
+                    </span>
+                  </button>
+                </div>
+
+                {/* Filter and Search */}
+                <div className="flex items-center gap-2">
+                  {inviteLinks.length > 0 ? (
+                    <select
+                      value={requestLinkFilter}
+                      onChange={(e) => setRequestLinkFilter(e.target.value)}
+                      className="rounded-lg border border-white/15 bg-black/60 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-amber-400"
+                    >
+                      <option value="all">All Invite Links</option>
+                      {inviteLinks.map((l) => (
+                        <option key={l.id} value={String(l.id)}>
+                          {l.title}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+
+                  <div className="relative">
+                    <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      value={requestSearchQuery}
+                      onChange={(e) => setRequestSearchQuery(e.target.value)}
+                      placeholder="Search requester..."
+                      className="w-32 sm:w-44 rounded-lg border border-white/15 bg-black/60 pl-7 pr-2.5 py-1.5 text-xs text-white placeholder-slate-500 outline-none focus:border-amber-400"
+                    />
+                  </div>
                 </div>
               </div>
-            ) : null}
+
+              {/* Requests List */}
+              {filteredClaimRequests.length === 0 ? (
+                <div className="rounded-xl border border-white/10 bg-black/40 p-6 text-center text-xs text-slate-400">
+                  No requests matching this filter.
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                  {filteredClaimRequests.map((req) => {
+                    const isProcessing = processingRequestId === req.id;
+                    return (
+                      <div
+                        key={req.id}
+                        className={`rounded-xl border p-3.5 space-y-2.5 transition ${
+                          req.status === "PENDING"
+                            ? "border-amber-400/30 bg-amber-500/[0.04]"
+                            : req.status === "APPROVED"
+                            ? "border-emerald-500/25 bg-emerald-950/15"
+                            : "border-white/10 bg-black/40 opacity-75"
+                        }`}
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-sm text-white">{req.user.username}</span>
+                              <span className="text-xs text-slate-400">{req.user.email}</span>
+                              <Badge
+                                variant={
+                                  req.status === "APPROVED"
+                                    ? "success"
+                                    : req.status === "PENDING"
+                                    ? "warning"
+                                    : "default"
+                                }
+                              >
+                                {req.status === "REJECTED" ? "Disapproved" : req.status}
+                              </Badge>
+                              <span className="text-xs text-amber-200/80 bg-amber-400/10 px-2 py-0.5 rounded border border-amber-400/20">
+                                Link: {req.invite_link_title}
+                              </span>
+                            </div>
+
+                            {req.user_note ? (
+                              <p className="text-xs text-amber-100/90 bg-black/40 px-2.5 py-1.5 rounded-lg border border-white/5">
+                                <span className="font-semibold text-amber-300">User Note:</span> &ldquo;{req.user_note}&rdquo;
+                              </p>
+                            ) : null}
+
+                            {req.admin_note ? (
+                              <p className="text-[11px] text-slate-400">
+                                <span className="font-semibold text-slate-300">Admin Note:</span> {req.admin_note}
+                              </p>
+                            ) : null}
+
+                            <div className="flex items-center gap-3 text-[10px] text-slate-500 pt-0.5">
+                              <span>Submitted: {new Date(req.created_at).toLocaleString("en-IN")}</span>
+                              {req.reviewed_at ? (
+                                <span>Reviewed: {new Date(req.reviewed_at).toLocaleString("en-IN")}</span>
+                              ) : null}
+                            </div>
+                          </div>
+
+                          {/* Action Buttons */}
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            {req.status === "PENDING" ? (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={isProcessing}
+                                  onClick={() => handleApproveRequest(req, false)}
+                                  className="rounded-lg bg-emerald-500 px-3 py-1.5 font-black text-black hover:bg-emerald-400 disabled:opacity-50 text-xs shadow-sm flex items-center gap-1"
+                                >
+                                  <Check size={13} />
+                                  <span>{isProcessing ? "Approving..." : "Approve & Grant"}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isProcessing}
+                                  onClick={() => {
+                                    if (
+                                      window.confirm(
+                                        `⚡ Enterprise Action: Approve ${req.user.username} and DISAPPROVE all other pending requests for "${req.invite_link_title}"?\n\nThis will instantly grant access to ${req.user.username} and reject all other pending applicants.`
+                                      )
+                                    ) {
+                                      handleApproveRequest(req, true);
+                                    }
+                                  }}
+                                  className="rounded-lg bg-amber-400/20 border border-amber-400/50 px-2.5 py-1.5 font-bold text-amber-200 hover:bg-amber-400/30 disabled:opacity-50 text-xs flex items-center gap-1"
+                                  title="Approve this applicant and auto-disapprove all other pending requests for this link"
+                                >
+                                  <Sparkles size={13} />
+                                  <span>Approve &amp; Disapprove Others</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isProcessing}
+                                  onClick={() => {
+                                    setDisapproveReasonModalReq(req);
+                                    setSingleDisapproveNote("");
+                                  }}
+                                  className="rounded-lg border border-red-400/40 bg-red-500/10 px-2.5 py-1.5 font-semibold text-red-300 hover:bg-red-500/20 disabled:opacity-50 text-xs flex items-center gap-1"
+                                >
+                                  <Ban size={13} />
+                                  <span>Disapprove</span>
+                                </button>
+                              </>
+                            ) : null}
+
+                            {req.status === "APPROVED" ? (
+                              <button
+                                type="button"
+                                disabled={isProcessing}
+                                onClick={() => {
+                                  if (
+                                    window.confirm(
+                                      `🚫 Enterprise Revocation: Disapprove and revoke Special Access for ${req.user.username}?\n\nThis will revoke their granted VIP permissions and change their claim request status to Disapproved.`
+                                    )
+                                  ) {
+                                    handleDisapproveRequest(req, "Access revoked by administrator");
+                                  }
+                                }}
+                                className="rounded-lg border border-red-500/40 bg-red-500/10 px-2.5 py-1.5 font-bold text-red-300 hover:bg-red-500/20 disabled:opacity-50 text-xs flex items-center gap-1"
+                                title="Revoke special access from this user"
+                              >
+                                <Ban size={13} />
+                                <span>Disapprove &amp; Revoke</span>
+                              </button>
+                            ) : null}
+
+                            {req.status === "REJECTED" ? (
+                              <button
+                                type="button"
+                                disabled={isProcessing}
+                                onClick={() => handleApproveRequest(req, false)}
+                                className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 font-semibold text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50 text-xs flex items-center gap-1"
+                              >
+                                <Check size={13} />
+                                <span>Re-Approve</span>
+                              </button>
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Edit Special Access Link Modal */}
+      {editingLink ? (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md">
+          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-cyan-400/40 bg-[#09111e] p-6 shadow-2xl space-y-6">
+            <div className="flex items-center justify-between border-b border-white/10 pb-4">
+              <div>
+                <h2 className="text-lg font-black text-cyan-300 flex items-center gap-2">
+                  <Edit size={18} />
+                  <span>Edit Special Access Link: {editingLink.title}</span>
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Update permissions, validity rules, user capacity, and manage enterprise security actions.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingLink(null)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Token & URL Quick Bar */}
+            <div className="rounded-xl border border-white/10 bg-black/60 p-3.5 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-slate-300">Shareable URL</span>
+                <span className="font-mono text-[11px] text-slate-500">Token: {editingLink.token}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={buildShareableUrl(editingLink.token)}
+                  className="w-full rounded-lg border border-white/10 bg-black/80 px-3 py-1.5 font-mono text-[11px] text-amber-200 select-all outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => copyInviteLink(editingLink.token)}
+                  className="shrink-0 rounded-lg bg-amber-400/20 border border-amber-400/40 px-3 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-400/30 flex items-center gap-1"
+                >
+                  <Copy size={13} />
+                  <span>Copy</span>
+                </button>
+              </div>
+            </div>
+
+            <form onSubmit={handleUpdateInviteLink} className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block">
+                  <span className="text-xs font-semibold text-slate-300">Link Title / Label</span>
+                  <input
+                    type="text"
+                    required
+                    value={editLinkTitle}
+                    onChange={(e) => setEditLinkTitle(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-black/60 px-3 py-2 text-xs text-white outline-none focus:border-cyan-400"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="text-xs font-semibold text-slate-300">Operating Mode</span>
+                  <select
+                    value={editLinkMode}
+                    onChange={(e) => setEditLinkMode(e.target.value as "APPROVAL" | "AUTO_GRANT")}
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-black/60 px-3 py-2 text-xs text-white outline-none focus:border-cyan-400"
+                  >
+                    <option value="APPROVAL">🛡️ Request Mode (They Request → You Approve)</option>
+                    <option value="AUTO_GRANT">⚡ Instant Claim Mode (Auto-Grants Access on Click)</option>
+                  </select>
+                </label>
+              </div>
+
+              {/* Access Scope */}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label
+                  className={`flex items-start gap-2.5 rounded-lg border p-3 cursor-pointer transition ${
+                    editLinkAllAccess
+                      ? "border-emerald-400/50 bg-emerald-950/30"
+                      : "border-white/10 bg-black/40 hover:bg-white/5"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="editLinkAccessType"
+                    checked={editLinkAllAccess}
+                    onChange={() => setEditLinkAllAccess(true)}
+                    className="mt-0.5 accent-emerald-400"
+                  />
+                  <div>
+                    <span className="block text-xs font-bold text-white">🌟 Storewide Free All-Access Pass</span>
+                    <span className="block text-[11px] text-slate-400">
+                      Unlocks all existing and future train packs &amp; nameboards.
+                    </span>
+                  </div>
+                </label>
+
+                <label
+                  className={`flex items-start gap-2.5 rounded-lg border p-3 cursor-pointer transition ${
+                    !editLinkAllAccess
+                      ? "border-cyan-400/50 bg-cyan-950/30"
+                      : "border-white/10 bg-black/40 hover:bg-white/5"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="editLinkAccessType"
+                    checked={!editLinkAllAccess}
+                    onChange={() => setEditLinkAllAccess(false)}
+                    className="mt-0.5 accent-cyan-400"
+                  />
+                  <div>
+                    <span className="block text-xs font-bold text-white">🚂🎨 Specific Products &amp; Boards</span>
+                    <span className="block text-[11px] text-slate-400">
+                      Choose exact products &amp; nameboards this link unlocks.
+                    </span>
+                  </div>
+                </label>
+              </div>
+
+              {!editLinkAllAccess ? (
+                <div className="space-y-3">
+                  <div className="rounded-lg border border-white/10 bg-black/50 p-3 space-y-2">
+                    <span className="text-xs font-semibold text-cyan-200">
+                      🚂 Select Train Packs to Unlock ({editLinkAssetIds.length} selected):
+                    </span>
+                    <div className="max-h-36 overflow-y-auto grid gap-1.5 sm:grid-cols-2">
+                      {availableAssets.map((asset) => {
+                        const checked = editLinkAssetIds.includes(asset.id);
+                        return (
+                          <label
+                            key={asset.id}
+                            className={`flex items-center gap-2 rounded px-2.5 py-1.5 text-xs cursor-pointer ${
+                              checked
+                                ? "bg-cyan-900/40 text-cyan-200 border border-cyan-500/40"
+                                : "text-slate-300 hover:bg-white/5"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setEditLinkAssetIds([...editLinkAssetIds, asset.id]);
+                                } else {
+                                  setEditLinkAssetIds(editLinkAssetIds.filter((id) => id !== asset.id));
+                                }
+                              }}
+                              className="rounded accent-cyan-400"
+                            />
+                            <span className="truncate">{asset.title}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {availableBoardTemplates.length > 0 ? (
+                    <div className="rounded-lg border border-amber-400/25 bg-black/50 p-3 space-y-2">
+                      <span className="text-xs font-semibold text-amber-200">
+                        🎨 Select Nameboard Templates to Unlock ({editLinkBoardIds.length} selected):
+                      </span>
+                      <div className="max-h-36 overflow-y-auto grid gap-1.5 sm:grid-cols-2">
+                        {availableBoardTemplates.map((board) => {
+                          const checked = editLinkBoardIds.includes(board.id);
+                          return (
+                            <label
+                              key={board.id}
+                              className={`flex items-center justify-between gap-2 rounded px-2.5 py-1.5 text-xs cursor-pointer ${
+                                checked
+                                  ? "bg-amber-900/40 text-amber-200 border border-amber-500/40"
+                                  : "text-slate-300 hover:bg-white/5"
+                              }`}
+                            >
+                              <span className="flex items-center gap-2 truncate">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setEditLinkBoardIds([...editLinkBoardIds, board.id]);
+                                    } else {
+                                      setEditLinkBoardIds(editLinkBoardIds.filter((id) => id !== board.id));
+                                    }
+                                  }}
+                                  className="rounded accent-amber-400"
+                                />
+                                <span className="truncate">{board.name}</span>
+                              </span>
+                              <span className="shrink-0 text-[10px] font-bold text-amber-300">
+                                {board.is_paid ? `₹${board.price}` : "Free"}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {/* Limits, Counters & Dates */}
+              <div className="grid gap-4 sm:grid-cols-4">
+                <label className="block">
+                  <span className="text-xs font-semibold text-slate-300">Max Uses (0 = ∞)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editLinkMaxUses}
+                    onChange={(e) => setEditLinkMaxUses(Number(e.target.value))}
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-black/60 px-3 py-2 text-xs text-white outline-none focus:border-cyan-400"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="text-xs font-semibold text-slate-300">Uses Count</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editLinkUsesCount}
+                    onChange={(e) => setEditLinkUsesCount(Number(e.target.value))}
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-black/60 px-3 py-2 text-xs text-white outline-none focus:border-cyan-400"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="text-xs font-semibold text-slate-300">Link Expires At</span>
+                  <input
+                    type="datetime-local"
+                    value={editLinkExpiresAt}
+                    onChange={(e) => setEditLinkExpiresAt(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-black/60 px-3 py-2 text-xs text-white outline-none focus:border-cyan-400"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="text-xs font-semibold text-slate-300">User Access Expires</span>
+                  <input
+                    type="datetime-local"
+                    value={editLinkAccessExpiresAt}
+                    onChange={(e) => setEditLinkAccessExpiresAt(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-black/60 px-3 py-2 text-xs text-white outline-none focus:border-cyan-400"
+                  />
+                </label>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
+                <label className="block">
+                  <span className="text-xs font-semibold text-slate-300">Internal Admin Note</span>
+                  <input
+                    type="text"
+                    value={editLinkAdminNote}
+                    onChange={(e) => setEditLinkAdminNote(e.target.value)}
+                    placeholder="e.g. VIP invite for Chennai Railfans club"
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-black/60 px-3 py-2 text-xs text-white outline-none focus:border-cyan-400"
+                  />
+                </label>
+
+                <div className="flex items-end pb-1">
+                  <label className="flex items-center gap-2 rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-xs cursor-pointer hover:bg-white/5">
+                    <input
+                      type="checkbox"
+                      checked={editLinkIsActive}
+                      onChange={(e) => setEditLinkIsActive(e.target.checked)}
+                      className="rounded accent-emerald-400"
+                    />
+                    <span className="font-semibold text-white">Link Active &amp; Enabled</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Enterprise Security Operations Box */}
+              <div className="rounded-xl border border-rose-500/30 bg-rose-950/15 p-4 space-y-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-rose-300 flex items-center gap-1.5">
+                  <AlertTriangle size={14} /> Enterprise Link Security Actions
+                </h4>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={rotatingTokenId === editingLink.id}
+                    onClick={() => handleRotateLinkToken(editingLink)}
+                    className="rounded-lg border border-violet-500/40 bg-violet-500/20 px-3 py-2 text-xs font-bold text-violet-200 hover:bg-violet-500/30 disabled:opacity-50 flex items-center gap-1.5"
+                  >
+                    <RefreshCw size={13} className={rotatingTokenId === editingLink.id ? "animate-spin" : ""} />
+                    <span>Rotate Token (Invalidate Old URL)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={revokingClaimsLinkId === editingLink.id}
+                    onClick={() => handleRevokeAllLinkClaims(editingLink)}
+                    className="rounded-lg border border-rose-500/50 bg-rose-500/20 px-3 py-2 text-xs font-bold text-rose-200 hover:bg-rose-500/30 disabled:opacity-50 flex items-center gap-1.5"
+                  >
+                    <Ban size={13} className={revokingClaimsLinkId === editingLink.id ? "animate-spin" : ""} />
+                    <span>Revoke &amp; Disapprove All Claims ({editingLink.uses_count} users)</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Submit Buttons */}
+              <div className="flex items-center justify-end gap-3 pt-2 border-t border-white/10">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setEditingLink(null)}
+                  className="border border-white/10 text-slate-300 hover:bg-white/5"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={savingEditLink}
+                  className="bg-cyan-500 text-black font-black hover:bg-cyan-400"
+                >
+                  {savingEditLink ? "Saving Changes..." : "Save Link Changes"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Bulk Disapprove Pending Confirmation Modal */}
+      {showBulkDisapproveModal ? (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md">
+          <div className="w-full max-w-md rounded-2xl border border-rose-500/40 bg-[#120a0e] p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h3 className="text-base font-bold text-rose-300 flex items-center gap-2">
+                <Ban size={18} />
+                <span>Disapprove All Pending Requests</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowBulkDisapproveModal(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Are you sure you want to disapprove all <strong className="text-rose-400">{pendingRequestsCount}</strong> pending Special Access requests? This will reject them and prevent access.
+            </p>
+
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-300">Rejection Reason / Note (Optional)</span>
+              <input
+                type="text"
+                value={bulkDisapproveNote}
+                onChange={(e) => setBulkDisapproveNote(e.target.value)}
+                placeholder="e.g. Campaign closed / capacity reached"
+                className="w-full rounded-lg border border-white/15 bg-black/60 px-3 py-2 text-xs text-white outline-none focus:border-rose-400"
+              />
+            </label>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setShowBulkDisapproveModal(false)}
+                className="border border-white/10 text-slate-300 hover:bg-white/5 text-xs"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                disabled={bulkDisapproving}
+                onClick={() => handleDisapproveAllPending()}
+                className="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs"
+              >
+                {bulkDisapproving ? "Disapproving..." : `Disapprove All (${pendingRequestsCount})`}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Single Disapprove Note Modal */}
+      {disapproveReasonModalReq ? (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md">
+          <div className="w-full max-w-md rounded-2xl border border-rose-500/40 bg-[#120a0e] p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h3 className="text-base font-bold text-rose-300 flex items-center gap-2">
+                <Ban size={18} />
+                <span>Disapprove Request: {disapproveReasonModalReq.user.username}</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setDisapproveReasonModalReq(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Disapprove Special Access request from <strong className="text-white">{disapproveReasonModalReq.user.username}</strong> ({disapproveReasonModalReq.user.email}).
+            </p>
+
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-300">Admin Reason / Note</span>
+              <input
+                type="text"
+                value={singleDisapproveNote}
+                onChange={(e) => setSingleDisapproveNote(e.target.value)}
+                placeholder="e.g. Not eligible at this time"
+                className="w-full rounded-lg border border-white/15 bg-black/60 px-3 py-2 text-xs text-white outline-none focus:border-rose-400"
+              />
+            </label>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setDisapproveReasonModalReq(null)}
+                className="border border-white/10 text-slate-300 hover:bg-white/5 text-xs"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                disabled={processingRequestId === disapproveReasonModalReq.id}
+                onClick={() => handleDisapproveRequest(disapproveReasonModalReq, singleDisapproveNote)}
+                className="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs"
+              >
+                {processingRequestId === disapproveReasonModalReq.id ? "Disapproving..." : "Confirm Disapprove"}
+              </Button>
+            </div>
           </div>
         </div>
       ) : null}

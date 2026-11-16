@@ -446,6 +446,7 @@ export async function adminUpdateSpecialAccessLink(
     granted_asset_ids: number[];
     granted_board_template_ids: string[];
     max_uses: number;
+    uses_count: number;
     access_expires_at: string | null;
     link_expires_at: string | null;
     admin_note: string;
@@ -453,6 +454,20 @@ export async function adminUpdateSpecialAccessLink(
   }>
 ): Promise<SpecialAccessInviteLink> {
   return adminPatch<SpecialAccessInviteLink>(`/admin/special-access-links/${id}/`, payload);
+}
+
+export async function adminRotateSpecialAccessLinkToken(id: number): Promise<SpecialAccessInviteLink> {
+  return adminPost<SpecialAccessInviteLink>(`/admin/special-access-links/${id}/rotate_token/`, {});
+}
+
+export async function adminRevokeAllLinkClaims(
+  id: number,
+  adminNote?: string
+): Promise<{ message: string; revoked_count: number; pending_disapproved_count: number; link: SpecialAccessInviteLink }> {
+  return adminPost<{ message: string; revoked_count: number; pending_disapproved_count: number; link: SpecialAccessInviteLink }>(
+    `/admin/special-access-links/${id}/revoke_all_claims/`,
+    { admin_note: adminNote || "Access revoked via bulk link revocation" }
+  );
 }
 
 export async function adminDeleteSpecialAccessLink(id: number): Promise<void> {
@@ -474,9 +489,14 @@ export async function adminApproveSpecialAccessRequest(
     expires_at?: string | null;
     admin_note?: string;
     send_email_notification?: boolean;
+    disapprove_all_others?: boolean;
+    disapprove_scope?: "link" | "global";
   }
-): Promise<SpecialAccessClaimRequest> {
-  return adminPost<SpecialAccessClaimRequest>(`/admin/special-access-requests/${requestId}/approve/`, payload || {});
+): Promise<SpecialAccessClaimRequest & { disapproved_other_count?: number }> {
+  return adminPost<SpecialAccessClaimRequest & { disapproved_other_count?: number }>(
+    `/admin/special-access-requests/${requestId}/approve/`,
+    payload || {}
+  );
 }
 
 export async function adminRejectSpecialAccessRequest(
@@ -486,6 +506,14 @@ export async function adminRejectSpecialAccessRequest(
   return adminPost<SpecialAccessClaimRequest>(`/admin/special-access-requests/${requestId}/reject/`, {
     admin_note: adminNote || ""
   });
+}
+
+export async function adminDisapproveAllRequests(payload?: {
+  invite_link_id?: number;
+  exclude_id?: number;
+  admin_note?: string;
+}): Promise<{ message: string; count: number }> {
+  return adminPost<{ message: string; count: number }>("/admin/special-access-requests/disapprove_all/", payload || {});
 }
 
 export async function setAdminOrderAccess(

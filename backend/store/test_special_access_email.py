@@ -160,3 +160,96 @@ class StoreTimersAndSpecialAccessTests(TestCase):
         link_obj = SpecialAccessInviteLink.objects.get(token=token)
         self.assertEqual(link_obj.uses_count, 1)
 
+    def test_special_access_link_update_and_rotate_token(self):
+        from .models import SpecialAccessInviteLink
+
+        admin = User.objects.create_superuser(
+            username="admin_rotator",
+            email="rotator@example.com",
+            password="password123",
+        )
+        client = APIClient()
+        client.force_authenticate(user=admin)
+
+        link = SpecialAccessInviteLink.objects.create(
+            title="Initial Title",
+            mode="APPROVAL",
+            is_all_access_free=True,
+            max_uses=5,
+            uses_count=2,
+        )
+        old_token = link.token
+
+        # 1. Update link details
+        patch_res = client.patch(
+            f"/api/admin/special-access-links/{link.id}/",
+            {"title": "Updated Title", "uses_count": 0, "max_uses": 10},
+            format="json",
+        )
+        self.assertEqual(patch_res.status_code, 200, patch_res.data)
+        link.refresh_from_db()
+        self.assertEqual(link.title, "Updated Title")
+        self.assertEqual(link.uses_count, 0)
+        self.assertEqual(link.max_uses, 10)
+
+        # 2. Rotate token
+        rotate_res = client.post(f"/api/admin/special-access-links/{link.id}/rotate_token/")
+        self.assertEqual(rotate_res.status_code, 200, rotate_res.data)
+        new_token = rotate_res.data["token"]
+        self.assertNotEqual(old_token, new_token)
+        self.assertTrue(new_token.startswith("gjs-vip-"))
+
+    def test_special_access_disapprove_all_and_approve_disapproving_others(self):
+        from .models import SpecialAccessInviteLink, SpecialAccessClaimRequest
+
+        admin = User.objects.create_superuser(
+            username="admin_disapprover",
+            email="disapprover@example.com",
+            password="password123",
+        )
+        user1 = User.objects.create_user(username="candidate1", password="password123")
+        user2 = User.objects.create_user(username="candidate2", password="password123")
+        user3 = User.objects.create_user(username="candidate3", password="password123")
+
+        link = SpecialAccessInviteLink.objects.create(
+            title="Exclusive Link",
+            mode="APPROVAL",
+            is_all_access_free=True,
+            max_uses=1,
+        )
+
+        req1 = SpecialAccessClaimRequest.objects.create(invite_link=link, user=user1, status="PENDING")
+        req2 = SpecialAccessClaimRequest.objects.create(invite_link=link, user=user2, status="PENDING")
+        req3 = SpecialAccessClaimRequest.objects.create(invite_link=link, user=user3, status="PENDING")
+
+        client = APIClient()
+        client.force_authenticate(user=admin)
+
+        # Approve user1 and auto-disapprove all others
+        approve_res = client.post(
+            f"/api/admin/special-access-requests/{req1.id}/approve/",
+            {"disapprove_all_others": True, "send_email_notification": False},
+            format="json",
+        )
+        self.assertEqual(approve_res.status_code, 200)
+        req1.refresh_from_db()
+        req2.refresh_from_db()
+        req3.refresh_from_db()
+
+        self.assertEqual(req1.status, "APPROVED")
+        self.assertEqual(req2.status, "REJECTED")
+        self.assertEqual(req3.status, "REJECTED")
+
+        # Test revoking user1's approved claim
+        revoke_res = client.post(
+            f"/api/admin/special-access-requests/{req1.id}/reject/",
+            {"admin_note": "Revoked due to policy violation"},
+            format="json",
+        )
+        self.assertEqual(revoke_res.status_code, 200)
+        req1.refresh_from_db()
+        self.assertEqual(req1.status, "REJECTED")
+        user1.refresh_from_db()
+        self.assertFalse(user1.special_access.is_all_access_free)
+
+

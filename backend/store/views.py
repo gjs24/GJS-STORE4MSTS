@@ -3856,6 +3856,82 @@ class AdminSpecialAccessLinkViewSet(viewsets.ModelViewSet):
             f"Deleted special access invite link '{title}'",
         )
 
+    @action(detail=True, methods=["post"])
+    def rotate_token(self, request, pk=None):
+        import secrets
+        link = self.get_object()
+        old_token = link.token
+        link.token = f"gjs-vip-{secrets.token_urlsafe(12)}"
+        link.save(update_fields=["token", "updated_at"])
+        log_admin_activity(
+            self.request,
+            "Special access link token rotated",
+            "SpecialAccessInviteLink",
+            link.id,
+            f"Rotated token for link '{link.title}' from {old_token} to {link.token}",
+        )
+        serializer = self.get_serializer(link)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=["post"])
+    def revoke_all_claims(self, request, pk=None):
+        link = self.get_object()
+        admin_note = request.data.get("admin_note", "Access revoked via bulk link revocation")
+        approved_requests = list(
+            link.requests.filter(status=SpecialAccessClaimRequest.Status.APPROVED).select_related(
+                "user", "user__special_access"
+            )
+        )
+        revoked_count = 0
+        now_dt = timezone.now()
+
+        for req in approved_requests:
+            req.status = SpecialAccessClaimRequest.Status.REJECTED
+            req.admin_note = str(admin_note).strip()
+            req.reviewed_by = request.user
+            req.reviewed_at = now_dt
+            req.save(update_fields=["status", "admin_note", "reviewed_by", "reviewed_at"])
+
+            try:
+                sa = req.user.special_access
+                if link.is_all_access_free:
+                    sa.is_all_access_free = False
+                for asset in link.granted_assets.all():
+                    sa.granted_assets.remove(asset)
+                for board in link.granted_board_templates.all():
+                    sa.granted_board_templates.remove(board)
+                sa.save()
+            except Exception:
+                pass
+            revoked_count += 1
+
+        pending_count = link.requests.filter(status=SpecialAccessClaimRequest.Status.PENDING).update(
+            status=SpecialAccessClaimRequest.Status.REJECTED,
+            admin_note=str(admin_note).strip(),
+            reviewed_by=request.user,
+            reviewed_at=now_dt,
+        )
+
+        link.uses_count = 0
+        link.save(update_fields=["uses_count", "updated_at"])
+
+        log_admin_activity(
+            self.request,
+            "Special access link claims revoked",
+            "SpecialAccessInviteLink",
+            link.id,
+            f"Revoked {revoked_count} approved claims and disapproved {pending_count} pending requests for link '{link.title}'",
+        )
+        return Response(
+            {
+                "message": f"Successfully revoked {revoked_count} approved access claims and disapproved {pending_count} pending requests.",
+                "revoked_count": revoked_count,
+                "pending_disapproved_count": pending_count,
+                "link": self.get_serializer(link).data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
 
 class AdminSpecialAccessRequestViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = SpecialAccessClaimRequestSerializer
@@ -3924,6 +4000,24 @@ class AdminSpecialAccessRequestViewSet(viewsets.ReadOnlyModelViewSet):
             link.uses_count = (link.uses_count or 0) + 1
             link.save(update_fields=["uses_count"])
 
+        disapprove_all_others = bool(request.data.get("disapprove_all_others", False))
+        disapproved_count = 0
+        if disapprove_all_others:
+            scope = request.data.get("disapprove_scope", "link")
+            now_dt = timezone.now()
+            other_qs = SpecialAccessClaimRequest.objects.filter(
+                status=SpecialAccessClaimRequest.Status.PENDING
+            ).exclude(id=claim_req.id)
+            if scope == "link":
+                other_qs = other_qs.filter(invite_link=link)
+            for other in other_qs:
+                other.status = SpecialAccessClaimRequest.Status.REJECTED
+                other.admin_note = "Disapproved automatically when approving another applicant"
+                other.reviewed_by = request.user
+                other.reviewed_at = now_dt
+                other.save(update_fields=["status", "admin_note", "reviewed_by", "reviewed_at"])
+                disapproved_count += 1
+
         email_status = None
         if send_email and target_user.email:
             sent, err = send_special_access_email(target_user, special_access)
@@ -3939,34 +4033,95 @@ class AdminSpecialAccessRequestViewSet(viewsets.ReadOnlyModelViewSet):
             "Special access request approved",
             "SpecialAccessClaimRequest",
             claim_req.id,
-            f"Approved special access request for {target_user.username} via link '{link.title}'",
+            f"Approved special access request for {target_user.username} via link '{link.title}'"
+            + (f" (and disapproved {disapproved_count} other pending requests)" if disapprove_all_others else ""),
         )
 
         data = SpecialAccessClaimRequestSerializer(claim_req, context={"request": request}).data
         if email_status:
             data["email_status"] = email_status
+        if disapprove_all_others:
+            data["disapproved_other_count"] = disapproved_count
         return Response(data, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=["post"])
     def reject(self, request, pk=None):
         claim_req = self.get_object()
         admin_note = request.data.get("admin_note", "")
+        was_approved = claim_req.status == SpecialAccessClaimRequest.Status.APPROVED
+        link = claim_req.invite_link
+        target_user = claim_req.user
+
+        if was_approved:
+            try:
+                sa = target_user.special_access
+                if link.is_all_access_free:
+                    sa.is_all_access_free = False
+                for asset in link.granted_assets.all():
+                    sa.granted_assets.remove(asset)
+                for board in link.granted_board_templates.all():
+                    sa.granted_board_templates.remove(board)
+                sa.save()
+            except Exception:
+                pass
+            if link.uses_count and link.uses_count > 0:
+                link.uses_count = max(0, link.uses_count - 1)
+                link.save(update_fields=["uses_count"])
+
         claim_req.status = SpecialAccessClaimRequest.Status.REJECTED
         if admin_note:
             claim_req.admin_note = str(admin_note).strip()
+        elif was_approved:
+            claim_req.admin_note = "Access revoked by administrator"
+        else:
+            claim_req.admin_note = "Disapproved by administrator"
         claim_req.reviewed_by = request.user
         claim_req.reviewed_at = timezone.now()
         claim_req.save()
 
         log_admin_activity(
             request,
-            "Special access request rejected",
+            "Special access request revoked" if was_approved else "Special access request rejected",
             "SpecialAccessClaimRequest",
             claim_req.id,
-            f"Rejected special access request for {claim_req.user.username}",
+            f"{'Revoked special access for' if was_approved else 'Rejected special access request for'} {claim_req.user.username}",
         )
         return Response(
             SpecialAccessClaimRequestSerializer(claim_req, context={"request": request}).data,
+            status=status.HTTP_200_OK,
+        )
+
+    @action(detail=False, methods=["post"])
+    def disapprove_all(self, request):
+        link_id = request.data.get("invite_link_id")
+        exclude_id = request.data.get("exclude_id")
+        admin_note = request.data.get("admin_note", "Disapproved by administrator")
+
+        qs = SpecialAccessClaimRequest.objects.filter(status=SpecialAccessClaimRequest.Status.PENDING)
+        if link_id:
+            qs = qs.filter(invite_link_id=link_id)
+        if exclude_id:
+            qs = qs.exclude(id=exclude_id)
+
+        now_dt = timezone.now()
+        count = 0
+        for req in qs:
+            req.status = SpecialAccessClaimRequest.Status.REJECTED
+            req.admin_note = str(admin_note).strip()
+            req.reviewed_by = request.user
+            req.reviewed_at = now_dt
+            req.save(update_fields=["status", "admin_note", "reviewed_by", "reviewed_at"])
+            count += 1
+
+        log_admin_activity(
+            request,
+            "Bulk disapproved special access requests",
+            "SpecialAccessClaimRequest",
+            None,
+            f"Bulk disapproved {count} pending special access requests",
+        )
+        return Response(
+            {"message": f"Successfully disapproved {count} pending requests.", "count": count},
             status=status.HTTP_200_OK,
         )
 
