@@ -184,7 +184,7 @@ export default function AdminDashboardPage() {
             </div>
             <div className="flex flex-wrap gap-3">
               
-              <Button variant="secondary">View Reports</Button>
+            
               <Button asChild>
                 <Link href="/admin-dashboard/assets/create">Upload New Asset</Link>
               </Button>
