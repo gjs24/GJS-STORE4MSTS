@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
@@ -11,7 +12,6 @@ import {
   Gauge,
   Gift,
   History,
-  Image,
   Layers,
   Mail,
   Megaphone,
@@ -98,8 +98,14 @@ function SidebarContent({
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-20 items-center gap-3 border-b border-white/10 px-4">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-rail-red to-rail-amber red-glow">
-          <TrainFront size={25} />
+        <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl overflow-hidden bg-white/[0.04] p-1 border border-white/10 shadow-glow">
+          <Image
+            src="/gjs-pro-logo.png"
+            alt="GJS Production Logo"
+            width={48}
+            height={48}
+            className="h-full w-full object-contain"
+          />
         </div>
         {!collapsed ? (
           <div className="min-w-0">

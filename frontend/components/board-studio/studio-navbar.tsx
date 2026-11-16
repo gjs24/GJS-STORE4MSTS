@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { CurrentUser } from '@/lib/api';
 import { ShieldCheck, UserCheck, LogOut, TrainFront, HelpCircle, Store, BookmarkPlus, ArrowLeft, PackageCheck } from 'lucide-react';
@@ -51,8 +52,14 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
           <ArrowLeft size={16} />
         </Link>
         <div className="navbar-brand" onClick={() => handleGoStore('store')} style={{ cursor: 'pointer' }} title="Go to Template Store">
-          <div className="brand-logo-icon">
-            <TrainFront size={20} />
+          <div className="brand-logo-icon overflow-hidden p-0.5">
+            <Image
+              src="/gjs-pro-logo.png"
+              alt="GJS Production Logo"
+              width={32}
+              height={32}
+              className="h-full w-full object-contain"
+            />
           </div>
           <div className="brand-titles">
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

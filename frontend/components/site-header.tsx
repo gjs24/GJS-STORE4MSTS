@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -75,8 +76,15 @@ export function SiteHeader() {
       <div className="mx-auto flex max-w-7xl items-center justify-between px-3 sm:px-4 py-2.5 sm:py-3">
         {/* Brand Logo */}
         <Link href="/" className="group flex items-center gap-2.5 sm:gap-3 focus:outline-none">
-          <span className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-lg bg-rail-red text-white shadow-glow transition-transform duration-300 group-hover:scale-105">
-            <TrainFront size={20} className="sm:size-[22px]" />
+          <span className="relative flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl overflow-hidden bg-white/[0.04] p-1 border border-white/10 shadow-glow transition-transform duration-300 group-hover:scale-105">
+            <Image
+              src="/gjs-pro-logo.png"
+              alt="GJS Production Logo"
+              width={40}
+              height={40}
+              priority
+              className="h-full w-full object-contain"
+            />
           </span>
           <span className="leading-tight">
             <span className="block text-xs sm:text-sm font-black uppercase tracking-wider text-white transition-colors group-hover:text-rail-amber">

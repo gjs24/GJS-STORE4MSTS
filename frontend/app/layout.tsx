@@ -40,9 +40,9 @@ export const metadata: Metadata = {
     type: "website"
   },
   icons: {
-    icon: "/icon.svg",
-    shortcut: "/icon.svg",
-    apple: "/icon.svg"
+    icon: "/gjs-pro-logo.png",
+    shortcut: "/gjs-pro-logo.png",
+    apple: "/gjs-pro-logo.png"
   }
 };
 

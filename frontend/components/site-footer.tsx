@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { CheckCircle2, DownloadCloud, Mail, Phone, ShieldCheck, TrainFront } from "lucide-react";
 import { getSiteSettings } from "@/lib/api";
@@ -46,8 +47,14 @@ export function SiteFooter() {
         {/* Column 1: Brand & Details */}
         <div className="space-y-4">
           <Link href="/" className="group inline-flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rail-red text-white shadow-glow transition-transform duration-300 group-hover:scale-105">
-              <TrainFront size={22} />
+            <span className="relative flex h-11 w-11 items-center justify-center rounded-xl overflow-hidden bg-white/[0.04] p-1 border border-white/10 shadow-glow transition-transform duration-300 group-hover:scale-105">
+              <Image
+                src="/gjs-pro-logo.png"
+                alt="GJS Production Logo"
+                width={44}
+                height={44}
+                className="h-full w-full object-contain"
+              />
             </span>
             <span>
               <span className="block text-sm font-black uppercase tracking-wider text-white transition-colors group-hover:text-rail-amber">
