@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { Heart, Loader2 } from "lucide-react";
+import { AUTH_CHANGE_EVENT } from "@/lib/api";
 import {
   isLoggedIn,
   addToWishlist,
@@ -15,6 +16,15 @@ import {
 // Shared in-memory cache for wishlisted asset IDs to prevent duplicate network calls across cards
 let cachedWishlistIds: Set<number> | null = null;
 let pendingFetch: Promise<Set<number>> | null = null;
+
+if (typeof window !== "undefined") {
+  const resetWishlistCache = () => {
+    cachedWishlistIds = null;
+    pendingFetch = null;
+  };
+  window.addEventListener(AUTH_CHANGE_EVENT, resetWishlistCache);
+  window.addEventListener("storage", resetWishlistCache);
+}
 
 async function getWishlistIds(): Promise<Set<number>> {
   if (cachedWishlistIds) return cachedWishlistIds;
@@ -53,20 +63,26 @@ export function WishlistButton({
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  // Initialize wishlist state from cache or API
+  // Initialize wishlist state from cache or API and sync on auth changes
   useEffect(() => {
-    if (!isLoggedIn()) {
-      setIsWishlisted(false);
-      return;
-    }
+    const syncWishlist = () => {
+      if (!isLoggedIn()) {
+        setIsWishlisted(false);
+        return;
+      }
 
-    if (cachedWishlistIds) {
-      setIsWishlisted(cachedWishlistIds.has(assetId));
-    } else {
-      getWishlistIds().then((ids) => {
-        setIsWishlisted(ids.has(assetId));
-      });
-    }
+      if (cachedWishlistIds) {
+        setIsWishlisted(cachedWishlistIds.has(assetId));
+      } else {
+        getWishlistIds().then((ids) => {
+          setIsWishlisted(ids.has(assetId));
+        });
+      }
+    };
+
+    syncWishlist();
+    window.addEventListener(AUTH_CHANGE_EVENT, syncWishlist);
+    return () => window.removeEventListener(AUTH_CHANGE_EVENT, syncWishlist);
   }, [assetId]);
 
   // Synchronize state across all mounted instances

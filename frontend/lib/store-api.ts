@@ -83,28 +83,58 @@ function tokenExpiresSoon(accessToken: string) {
   }
 }
 
-async function refreshAccessToken() {
+let refreshPromise: Promise<string> | null = null;
+
+async function refreshAccessToken(): Promise<string> {
+  if (refreshPromise) return refreshPromise;
   const refresh = refreshToken();
-  if (!refresh) return "";
-  const res = await fetch(`${API_URL}/auth/refresh/`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refresh })
-  });
-  if (!res.ok) {
-    clearAuth();
+  if (!refresh) {
+    if (token()) clearAuth();
     return "";
   }
-  const data = await res.json();
-  localStorage.setItem("accessToken", data.access);
-  return data.access as string;
+  refreshPromise = (async () => {
+    try {
+      const res = await fetch(`${API_URL}/auth/refresh/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh })
+      });
+      if (!res.ok) {
+        clearAuth();
+        return "";
+      }
+      const data = await res.json();
+      if (!data?.access) {
+        clearAuth();
+        return "";
+      }
+      localStorage.setItem("accessToken", data.access);
+      if (data.refresh) {
+        localStorage.setItem("refreshToken", data.refresh);
+      }
+      return data.access as string;
+    } catch {
+      return "";
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+  return refreshPromise;
 }
 
-async function validAccessToken() {
+async function validAccessToken(): Promise<string> {
   const accessToken = token();
   if (!accessToken) return "";
   if (!tokenExpiresSoon(accessToken)) return accessToken;
   return refreshAccessToken();
+}
+
+async function requireAccessToken(): Promise<string> {
+  const accessToken = await validAccessToken();
+  if (!accessToken) {
+    throw new Error("Please login again to continue.");
+  }
+  return accessToken;
 }
 
 export function isLoggedIn() {
@@ -131,7 +161,7 @@ function filenameFromDisposition(disposition: string | null) {
 }
 
 export async function userGet<T>(path: string): Promise<T> {
-  await validAccessToken();
+  await requireAccessToken();
   let res = await fetch(`${API_URL}${path}`, { headers: authHeaders(), cache: "no-store" });
   if (res.status === 401 && await refreshAccessToken()) {
     res = await fetch(`${API_URL}${path}`, { headers: authHeaders(), cache: "no-store" });
@@ -141,7 +171,7 @@ export async function userGet<T>(path: string): Promise<T> {
 }
 
 export async function userPatch<T>(path: string, body: Record<string, unknown>): Promise<T> {
-  await validAccessToken();
+  await requireAccessToken();
   let res = await fetch(`${API_URL}${path}`, {
     method: "PATCH",
     headers: { ...authHeaders(), "Content-Type": "application/json" },
@@ -374,7 +404,7 @@ export function emitWishlistChange(assetId: number, isWishlisted: boolean) {
 }
 
 export async function addToWishlist(assetId: number): Promise<WishlistItem> {
-  await validAccessToken();
+  await requireAccessToken();
   let res = await fetch(`${API_URL}/wishlist/`, {
     method: "POST",
     headers: { ...authHeaders(), "Content-Type": "application/json" },
@@ -394,7 +424,7 @@ export async function addToWishlist(assetId: number): Promise<WishlistItem> {
 }
 
 export async function removeAssetFromWishlist(assetId: number): Promise<void> {
-  await validAccessToken();
+  await requireAccessToken();
   let res = await fetch(`${API_URL}/wishlist/?asset_id=${assetId}`, {
     method: "DELETE",
     headers: authHeaders()
@@ -410,7 +440,7 @@ export async function removeAssetFromWishlist(assetId: number): Promise<void> {
 }
 
 export async function removeFromWishlist(wishlistId: number, assetId?: number): Promise<void> {
-  await validAccessToken();
+  await requireAccessToken();
   let res = await fetch(`${API_URL}/wishlist/${wishlistId}/`, {
     method: "DELETE",
     headers: authHeaders()
