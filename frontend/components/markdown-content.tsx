@@ -79,11 +79,20 @@ export function MarkdownContent({
               {...props}
             />
           ),
-          code: ({ node, inline, className: codeClass, children, ...props }: any) => {
-            if (inline) {
+          pre: ({ node, children, ...props }: any) => (
+            <pre
+              className="bg-black/70 border border-white/10 rounded-xl p-4 overflow-x-auto my-4 text-xs sm:text-sm font-mono text-cyan-200 shadow-inner"
+              {...props}
+            >
+              {children}
+            </pre>
+          ),
+          code: ({ node, className: codeClass, children, ...props }: any) => {
+            const isBlock = Boolean(codeClass?.includes("language-")) || String(children).includes("\n");
+            if (!isBlock) {
               return (
                 <code
-                  className="bg-slate-900 border border-slate-700/80 text-cyan-300 px-1.5 py-0.5 rounded text-xs sm:text-sm font-mono font-medium shadow-sm"
+                  className="inline-block bg-slate-900 border border-slate-700/80 text-cyan-300 px-1.5 py-0.5 rounded text-xs sm:text-sm font-mono font-medium shadow-sm align-baseline"
                   {...props}
                 >
                   {children}
@@ -91,11 +100,9 @@ export function MarkdownContent({
               );
             }
             return (
-              <pre className="bg-black/70 border border-white/10 rounded-xl p-4 overflow-x-auto my-4 text-xs sm:text-sm font-mono text-cyan-200 shadow-inner">
-                <code className="text-cyan-200 block" {...props}>
-                  {children}
-                </code>
-              </pre>
+              <code className="text-cyan-200 block" {...props}>
+                {children}
+              </code>
             );
           },
           table: ({ node, ...props }) => (
