@@ -59,10 +59,20 @@ export default async function HomePage() {
     .sort((a, b) => Number(b.download_count || 0) - Number(a.download_count || 0))
     .slice(0, 3);
 
-  const heroImages = [
+  const configuredHeroImages = [
     siteSettings.hero_image_url,
-    ...siteSettings.hero_slideshow_urls.split(/\r?\n/).map((url) => url.trim())
+    ...(siteSettings.hero_slideshow_urls || "").split(/\r?\n/).map((url) => url.trim())
   ].filter(Boolean);
+
+  const fallbackHeroImages = Array.from(
+    new Set(
+      [...featuredAssets, ...topDownloadedAssets, ...allAssets]
+        .map((asset) => asset.thumbnail?.trim())
+        .filter((url): url is string => Boolean(url))
+    )
+  ).slice(0, 5);
+
+  const heroImages = configuredHeroImages.length > 0 ? configuredHeroImages : fallbackHeroImages;
 
   return (
     <section className="rail-grid min-h-screen">
