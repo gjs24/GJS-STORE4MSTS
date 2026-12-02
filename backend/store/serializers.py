@@ -11,6 +11,7 @@ from rest_framework import serializers
 
 from .combo_packs import (
     calculate_combo_pack_pricing,
+    get_item_full_selling_price,
     user_has_combo_pack_access,
     user_owns_asset_or_pack,
 )
@@ -595,7 +596,7 @@ class AssetListSerializer(serializers.ModelSerializer):
                 "title": item.title,
                 "slug": item.slug,
                 "version": item.version,
-                "price": f"{item.price:.2f}",
+                "price": f"{get_item_full_selling_price(item):.2f}",
                 "thumbnail": thumb,
                 "simulator_type": item.simulator_type,
                 "is_upcoming": is_upcoming_effective,

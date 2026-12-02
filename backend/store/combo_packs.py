@@ -78,13 +78,21 @@ def user_qualifies_as_existing_buyer(pack_asset, user, owned_item_ids: set) -> b
     return len(owned_item_ids) > 0
 
 
+def get_item_full_selling_price(item) -> Decimal:
+    base = Decimal(getattr(item, "price", 0) or 0)
+    update_fee = Decimal(getattr(item, "update_price", 0) or 0)
+    if getattr(item, "has_paid_update", False) and update_fee > Decimal("0.00"):
+        return base + update_fee
+    return base
+
+
 def calculate_combo_pack_pricing(pack_asset, base_effective_price: Decimal, user=None) -> dict:
     """
     Calculate total individual value, user's already-owned items, schedule/limit state,
     existing-buyer eligibility, and smart proration for a Combo Pack / Pass asset.
     """
     items = list(pack_asset.combo_items.select_related("category", "board_template").all())
-    total_value = sum((Decimal(item.price or 0) for item in items), Decimal("0.00"))
+    total_value = sum((get_item_full_selling_price(item) for item in items), Decimal("0.00"))
 
     owned_ids = set()
     if user and user.is_authenticated and items:

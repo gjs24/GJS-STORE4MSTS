@@ -149,8 +149,15 @@ export function ComboPackBuilder({
     [selectableAssets, config.combo_items]
   );
 
+  const getItemValue = (a: Asset) => {
+    const base = Number(a.price || 0);
+    const updateFee = a.has_paid_update ? Number(a.update_price || 0) : 0;
+    const computed = base + (updateFee > 0 ? updateFee : 0);
+    return a.regular_price ? Math.max(computed, Number(a.regular_price)) : computed;
+  };
+
   const totalValue = useMemo(
-    () => selectedAssets.reduce((sum, a) => sum + Number(a.price || 0), 0),
+    () => selectedAssets.reduce((sum, a) => sum + getItemValue(a), 0),
     [selectedAssets]
   );
 
@@ -455,7 +462,7 @@ export function ComboPackBuilder({
                         </div>
                       </div>
                       <span className="shrink-0 text-xs font-bold text-cyan-300">
-                        {item.is_free ? "Free" : `₹${item.price}`}
+                        {item.is_free ? "Free" : `₹${getItemValue(item).toFixed(2)}`}
                       </span>
                     </label>
                   );
