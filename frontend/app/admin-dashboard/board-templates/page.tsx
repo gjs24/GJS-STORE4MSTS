@@ -60,6 +60,7 @@ export default function AdminBoardTemplatesPage() {
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [boardStudioEnabled, setBoardStudioEnabled] = useState(true);
   const [togglingStudio, setTogglingStudio] = useState(false);
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
 
   // Visual studio active template
   const [visualStudioTemplate, setVisualStudioTemplate] = useState<BoardTemplate | null>(null);
@@ -191,6 +192,48 @@ export default function AdminBoardTemplatesPage() {
     await storageService.deleteCloudTemplate(tpl.id);
     setTemplates((prev) => prev.filter((item) => item.id !== tpl.id));
     showFeedback("success", `Deleted "${tpl.name}".`);
+  };
+
+  // Duplicate template (deep-clones fields, graphics, variations, and UV layout as a hidden draft)
+  const handleDuplicate = async (tpl: BoardTemplate) => {
+    if (duplicatingId) return;
+    setDuplicatingId(tpl.id);
+    try {
+      const nowIso = new Date().toISOString();
+      const baseName = tpl.name.replace(/\s+\(Copy(?:\s+\d+)?\)$/i, "");
+      let copyName = `${baseName} (Copy)`;
+      let counter = 2;
+      const existingNames = new Set(templates.map((t) => t.name.toLowerCase()));
+      while (existingNames.has(copyName.toLowerCase())) {
+        copyName = `${baseName} (Copy ${counter})`;
+        counter += 1;
+      }
+
+      const safePrefix = tpl.id.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 32);
+      const newId = `${safePrefix}_copy_${Date.now().toString(36)}`;
+      const cloned: BoardTemplate = {
+        ...JSON.parse(JSON.stringify(tpl)),
+        id: newId,
+        name: copyName,
+        published: false,
+        createdAt: nowIso,
+        updatedAt: nowIso
+      };
+
+      storageService.saveTemplate(cloned);
+      const synced = await storageService.syncCloudTemplate(cloned);
+      setTemplates((prev) => [cloned, ...prev]);
+      showFeedback(
+        "success",
+        synced
+          ? `Duplicated "${tpl.name}" as "${copyName}" (Hidden draft).`
+          : `Duplicated "${tpl.name}" locally as "${copyName}". Cloud sync pending.`
+      );
+    } catch {
+      showFeedback("error", `Failed to duplicate "${tpl.name}".`);
+    } finally {
+      setDuplicatingId(null);
+    }
   };
 
   // Open Special Access Assign & Link Modal for a Nameboard Template
@@ -772,6 +815,18 @@ export default function AdminBoardTemplatesPage() {
                             title="Edit Details"
                           >
                             <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={duplicatingId === tpl.id}
+                            onClick={() => handleDuplicate(tpl)}
+                            className="h-8 px-2 text-cyan-300 hover:text-cyan-200 hover:bg-cyan-500/10 gap-1 text-xs"
+                            title="Duplicate Template (copies all fields, UV layout & styling)"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                            <span>{duplicatingId === tpl.id ? "Copying..." : "Duplicate"}</span>
                           </Button>
 
                           <Button
