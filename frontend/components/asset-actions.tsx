@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { load } from "@cashfreepayments/cashfree-js";
 import { Ban, CheckCircle2, Download, Lock, ShoppingCart, Sparkles, Zap } from "lucide-react";
 import { CountdownTimer } from "@/components/countdown-timer";
-import { getStoredUser, priceLabel, type Asset, type AssetFeatureAddon } from "@/lib/api";
+import { formatVersion, getStoredUser, priceLabel, type Asset, type AssetFeatureAddon } from "@/lib/api";
 import { WishlistButton } from "@/components/wishlist-button";
 import { MarkdownContent } from "@/components/markdown-content";
 import { createOrder, createAddonOrder, createUpdateOrder, downloadAsset, downloadAddon, isLoggedIn, notifyMe, userGet, verifyPayment, type StoreOrder } from "@/lib/store-api";
@@ -261,8 +261,8 @@ export function AssetActions({ asset }: { asset: Asset }) {
   async function handlePayUpdateAction() {
     if (!(await requireLogin())) return;
     setBusy(true);
-    const versionLabel = activeAsset.paid_update_version || activeAsset.version;
-    setMessage(`Creating update order for v${versionLabel}...`);
+    const versionLabel = formatVersion(activeAsset.paid_update_version || activeAsset.version);
+    setMessage(`Creating update order for ${versionLabel}...`);
     try {
       const storedUser = getStoredUser();
       let phone = storedUser?.phone_number || (typeof window !== "undefined" ? (localStorage.getItem("gjs_customer_phone") || "") : "");
@@ -562,7 +562,7 @@ export function AssetActions({ asset }: { asset: Asset }) {
       return activeAsset.distribution_stopped_reason || "Distribution Stopped";
     }
     if (requiresUpdate) {
-      return `Pay ₹${activeAsset.update_price || "0"} to Unlock Update (v${activeAsset.paid_update_version || activeAsset.version})`;
+      return `Pay ₹${activeAsset.update_price || "0"} to Unlock Update (${formatVersion(activeAsset.paid_update_version || activeAsset.version)})`;
     }
     if (activeAsset.user_early_access_pending) {
       return activeAsset.early_access_starts_at
@@ -606,7 +606,7 @@ export function AssetActions({ asset }: { asset: Asset }) {
     }
     if (activeAsset.festival_offer_active && activeAsset.user_festival_offer_active) {
       if (activeAsset.has_paid_update && Number(activeAsset.update_price || 0) > 0) {
-        return `🎉 Buy for ₹${effectivePrice} (${activeAsset.festival_badge || "Festival Offer"} + v${activeAsset.paid_update_version || activeAsset.version})`;
+        return `🎉 Buy for ₹${effectivePrice} (${activeAsset.festival_badge || "Festival Offer"} + ${formatVersion(activeAsset.paid_update_version || activeAsset.version)})`;
       }
       return `🎉 Buy for ₹${effectivePrice} (${activeAsset.festival_badge || "Festival Offer"})`;
     }
@@ -615,12 +615,12 @@ export function AssetActions({ asset }: { asset: Asset }) {
     }
     if (activeAsset.festival_offer_active) {
       if (activeAsset.has_paid_update && Number(activeAsset.update_price || 0) > 0) {
-        return `🎉 Buy for ₹${effectivePrice} (${activeAsset.festival_badge || "Festival Offer"} + v${activeAsset.paid_update_version || activeAsset.version})`;
+        return `🎉 Buy for ₹${effectivePrice} (${activeAsset.festival_badge || "Festival Offer"} + ${formatVersion(activeAsset.paid_update_version || activeAsset.version)})`;
       }
       return `🎉 Buy for ₹${effectivePrice} (${activeAsset.festival_badge || "Festival Offer"})`;
     }
     if (activeAsset.has_paid_update && Number(activeAsset.update_price || 0) > 0) {
-      return `Buy for ₹${effectivePrice} (Includes v${activeAsset.paid_update_version || activeAsset.version} Update)`;
+      return `Buy for ₹${effectivePrice} (Includes ${formatVersion(activeAsset.paid_update_version || activeAsset.version)} Update)`;
     }
     return `Buy for ${effectivePrice ? `₹${effectivePrice}` : priceLabel(activeAsset)}`;
   }
@@ -864,7 +864,7 @@ export function AssetActions({ asset }: { asset: Asset }) {
             <div className="space-y-1.5 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-bold text-white text-base">
-                  Version Update Available: v{activeAsset.paid_update_version || activeAsset.version}
+                  Version Update Available: {formatVersion(activeAsset.paid_update_version || activeAsset.version)}
                 </span>
                 <span className="rounded bg-amber-500/20 border border-amber-400/40 px-2 py-0.5 text-xs font-extrabold text-amber-300 uppercase">
                   Existing Owner Update Fee: ₹{activeAsset.update_price}

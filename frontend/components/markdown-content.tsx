@@ -26,45 +26,45 @@ export function MarkdownContent({
         components={{
           h1: ({ node, ...props }) => (
             <h1
-              className="text-2xl sm:text-3xl font-black text-white mt-7 mb-3.5 pb-2.5 border-b border-white/10 flex items-center gap-2.5 tracking-tight text-rail-amber"
+              className="block text-2xl sm:text-3xl font-black text-white mt-7 first:mt-0 mb-3.5 pb-2.5 border-b border-white/10 leading-snug tracking-tight"
               {...props}
             />
           ),
           h2: ({ node, ...props }) => (
             <h2
-              className="text-xl sm:text-2xl font-extrabold text-white mt-6 mb-3 pb-2 border-b border-white/5 flex items-center gap-2 tracking-tight"
+              className="block text-xl sm:text-2xl font-extrabold text-white mt-6 first:mt-0 mb-3 pb-2 border-b border-white/5 leading-snug tracking-tight"
               {...props}
             />
           ),
           h3: ({ node, ...props }) => (
             <h3
-              className="text-base sm:text-lg font-bold text-amber-400 mt-5 mb-2 flex items-center gap-2 tracking-wide"
+              className="block text-base sm:text-lg font-bold text-amber-400 mt-5 first:mt-0 mb-2 leading-snug tracking-wide"
               {...props}
             />
           ),
           h4: ({ node, ...props }) => (
             <h4
-              className="text-sm sm:text-base font-bold text-slate-200 mt-4 mb-1.5"
+              className="block text-sm sm:text-base font-bold text-slate-200 mt-4 first:mt-0 mb-1.5 leading-snug"
               {...props}
             />
           ),
           p: ({ node, ...props }) => (
-            <p className="text-sm sm:text-base text-slate-300 leading-relaxed mb-3.5" {...props} />
+            <p className="text-sm sm:text-base text-slate-300 leading-relaxed mb-3.5 last:mb-0" {...props} />
           ),
           ul: ({ node, ...props }) => (
             <ul
-              className="space-y-2 my-3 pl-5 list-disc marker:text-rail-amber text-slate-300 text-sm sm:text-base"
+              className="space-y-1.5 my-3 first:mt-0 last:mb-0 pl-5 list-disc list-outside marker:text-rail-amber text-slate-300 text-sm sm:text-base [&_ul]:my-1.5 [&_ul]:pl-5 [&_ol]:my-1.5 [&_ol]:pl-5"
               {...props}
             />
           ),
           ol: ({ node, ...props }) => (
             <ol
-              className="space-y-2 my-3 pl-5 list-decimal marker:text-rail-amber text-slate-300 text-sm sm:text-base"
+              className="space-y-1.5 my-3 first:mt-0 last:mb-0 pl-5 list-decimal list-outside marker:text-rail-amber text-slate-300 text-sm sm:text-base [&_ul]:my-1.5 [&_ul]:pl-5 [&_ol]:my-1.5 [&_ol]:pl-5"
               {...props}
             />
           ),
           li: ({ node, ...props }) => (
-            <li className="leading-relaxed text-slate-200 pl-1" {...props} />
+            <li className="leading-relaxed text-slate-200" {...props} />
           ),
           strong: ({ node, ...props }) => (
             <strong className="font-bold text-white tracking-wide" {...props} />

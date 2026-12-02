@@ -4,7 +4,7 @@ import { ArrowUpRight, Download, Star, TrainFront } from "lucide-react";
 import { AssetCardTimer } from "@/components/countdown-timer";
 import { PriceDisplay } from "@/components/price-display";
 import { WishlistButton } from "@/components/wishlist-button";
-import type { Asset } from "@/lib/api";
+import { formatVersion, type Asset } from "@/lib/api";
 
 export function AssetCard({
   asset,
@@ -123,7 +123,7 @@ export function AssetCard({
             <p className="text-[11px] font-bold uppercase tracking-wider text-rail-amber">
               {asset.category?.name || "Asset"}
             </p>
-            <span className="text-[11px] font-medium text-slate-400">v{asset.version}</span>
+            <span className="text-[11px] font-medium text-slate-400">{formatVersion(asset.version)}</span>
           </div>
 
           <h3 className="line-clamp-2 text-base font-bold text-white transition-colors duration-200 group-hover:text-rail-amber">

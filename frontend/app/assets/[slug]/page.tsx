@@ -9,7 +9,7 @@ import { PriceDisplay } from "@/components/price-display";
 import { ProductGallery } from "@/components/product-gallery";
 import { ProductSpecifications } from "@/components/product-specifications";
 import { ReviewSection } from "@/components/review-section";
-import { API_URL, Asset, fallbackAssets } from "@/lib/api";
+import { API_URL, Asset, fallbackAssets, formatVersion } from "@/lib/api";
 
 async function getAsset(slug: string): Promise<Asset> {
   try {
@@ -63,8 +63,10 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ sl
           <ProductGallery asset={asset} />
         </div>
         <div className="w-full min-w-0">
-          <p className="text-sm font-semibold uppercase text-rail-amber">{asset.category?.name} / v{asset.version}</p>
-          <h1 className="mt-2 text-4xl font-black">{asset.title}</h1>
+          <p className="text-sm font-semibold uppercase tracking-wide text-rail-amber">
+            {asset.category?.name} / {formatVersion(asset.version)}
+          </p>
+          <h1 className="mt-2 text-3xl sm:text-4xl font-black leading-tight tracking-tight text-white">{asset.title}</h1>
           <div className="mt-4 text-xl">
             <PriceDisplay asset={asset} />
             {!asset.is_free ? <p className="mt-1 text-sm text-slate-400">Currency: Indian Rupees (INR ₹)</p> : null}
@@ -89,20 +91,22 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ sl
           <p className="mt-4 text-base text-slate-300 leading-relaxed font-normal">
             {asset.short_description || "High-quality MSTS and Open Rails digital simulation add-on by GJS Production."}
           </p>
-          <a
-            href="#specifications"
-            className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-rail-amber hover:text-rail-yellow hover:underline transition-colors"
-          >
-            <span>Features & Specifications</span>
-          </a>
-          <span className="text-white/20">•</span>
-          <a
-            href="#specifications"
-            className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-300 hover:text-cyan-200 hover:underline transition-colors"
-          >
-            <span>📘 Operations Manual & Controls</span>
-            <span>↓</span>
-          </a>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <a
+              href="#specifications"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-rail-amber hover:text-rail-yellow hover:underline transition-colors"
+            >
+              <span>Features & Specifications</span>
+            </a>
+            <span className="text-white/25" aria-hidden="true">•</span>
+            <a
+              href="#manual"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-300 hover:text-cyan-200 hover:underline transition-colors"
+            >
+              <span>📘 Operations Manual & Controls</span>
+              <span>↓</span>
+            </a>
+          </div>
           <div className="mt-5 flex flex-wrap gap-3 text-sm">
             <span className="rounded border border-white/10 px-3 py-2">{asset.simulator_type.replace("_", " ")}</span>
             <span className="rounded border border-white/10 px-3 py-2">{asset.file_size}</span>
@@ -491,8 +495,14 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ sl
           })()}
           <AssetActions asset={asset} />
           <div className="mt-6 grid gap-3 text-sm text-slate-300 sm:grid-cols-2">
-            <span className="rounded border border-white/10 bg-white/[0.03] p-3"><ShieldCheck className="mr-2 inline text-rail-amber" size={16} /> Account protected access</span>
-            <span className="rounded border border-white/10 bg-white/[0.03] p-3"><CheckCircle2 className="mr-2 inline text-rail-amber" size={16} /> Version updates tracked</span>
+            <span className="flex items-center gap-2 rounded border border-white/10 bg-white/[0.03] p-3">
+              <ShieldCheck className="shrink-0 text-rail-amber" size={16} />
+              <span>Account protected access</span>
+            </span>
+            <span className="flex items-center gap-2 rounded border border-white/10 bg-white/[0.03] p-3">
+              <CheckCircle2 className="shrink-0 text-rail-amber" size={16} />
+              <span>Version updates tracked</span>
+            </span>
           </div>
         </div>
       </div>

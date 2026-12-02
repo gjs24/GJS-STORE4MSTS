@@ -1,5 +1,11 @@
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
+export function formatVersion(version?: string | null): string {
+  const trimmed = (version || "").trim();
+  if (!trimmed) return "v1.0";
+  return /^v/i.test(trimmed) ? trimmed : `v${trimmed}`;
+}
+
 export type Category = {
   id: number;
   name: string;

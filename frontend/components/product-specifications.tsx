@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   FileText,
   Cpu,
@@ -18,7 +18,7 @@ import {
   Eye,
   Volume2,
 } from "lucide-react";
-import type { Asset } from "@/lib/api";
+import { formatVersion, type Asset } from "@/lib/api";
 import { MarkdownContent } from "@/components/markdown-content";
 
 interface ProductSpecificationsProps {
@@ -107,12 +107,24 @@ export function ProductSpecifications({ asset }: ProductSpecificationsProps) {
       label: "Changelog & Updates",
       icon: History,
       available: hasChangelog,
-      badge: `v${asset.version}`,
+      badge: formatVersion(asset.version),
     },
   ].filter((t) => t.available);
 
   const [activeTab, setActiveTab] = useState(tabs[0]?.id || "overview");
   const [copiedPath, setCopiedPath] = useState(false);
+
+  useEffect(() => {
+    const syncFromHash = () => {
+      if (window.location.hash === "#manual") {
+        setActiveTab("manual");
+        document.getElementById("specifications")?.scrollIntoView({ behavior: "smooth" });
+      }
+    };
+    syncFromHash();
+    window.addEventListener("hashchange", syncFromHash);
+    return () => window.removeEventListener("hashchange", syncFromHash);
+  }, []);
 
   const copyTrainsetPath = () => {
     navigator.clipboard.writeText("MSTS\\TRAINS\\TRAINSET");
@@ -134,7 +146,7 @@ export function ProductSpecifications({ asset }: ProductSpecificationsProps) {
           </h2>
         </div>
         <div className="text-xs text-slate-400">
-          Package Version <span className="text-white font-mono font-semibold">v{asset.version}</span> • Compatible with{" "}
+          Package Version <span className="text-white font-mono font-semibold">{formatVersion(asset.version)}</span> • Compatible with{" "}
           <span className="text-rail-amber font-semibold">{asset.simulator_type.replace("_", " ")}</span>
         </div>
       </div>
@@ -188,7 +200,7 @@ export function ProductSpecifications({ asset }: ProductSpecificationsProps) {
             </div>
 
             {hasDescription ? (
-              <MarkdownContent content={asset.description} className="max-w-4xl" />
+              <MarkdownContent content={asset.description} />
             ) : (
               <div className="p-6 text-center text-slate-400">
                 <p className="text-base text-slate-300 font-medium">{asset.short_description}</p>
@@ -230,11 +242,11 @@ export function ProductSpecifications({ asset }: ProductSpecificationsProps) {
             {/* Official PDF Manual Banner if provided */}
             {hasManualUrl && (
               <div className="rounded-xl border border-amber-500/40 bg-gradient-to-r from-amber-950/40 via-amber-900/20 to-black/60 p-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-start gap-3.5">
+                <div className="flex items-start gap-3.5 min-w-0">
                   <div className="rounded-xl bg-amber-500/20 p-3 text-amber-400 border border-amber-500/30 shrink-0">
                     <BookOpen size={24} />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <span className="rounded bg-amber-500/20 px-2 py-0.5 text-[10px] font-mono font-bold text-amber-300 uppercase">
                       Official Documentation
                     </span>
@@ -581,7 +593,7 @@ export function ProductSpecifications({ asset }: ProductSpecificationsProps) {
                 <span>Version History & Update Changelog</span>
               </h3>
               <span className="rounded bg-rail-amber/20 border border-rail-amber/40 px-2.5 py-0.5 text-xs font-mono font-bold text-rail-yellow">
-                Current: v{asset.version}
+                Current: {formatVersion(asset.version)}
               </span>
             </div>
 
@@ -623,7 +635,7 @@ export function ProductSpecifications({ asset }: ProductSpecificationsProps) {
 
             {!asset.changelog && (!asset.updates || asset.updates.length === 0) && (
               <p className="text-sm text-slate-400 italic">
-                Initial release version v{asset.version}.
+                Initial release {formatVersion(asset.version)}.
               </p>
             )}
           </div>

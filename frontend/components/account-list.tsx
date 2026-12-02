@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BookOpen, Download, FileText, PackageCheck, ShoppingCart, Sparkles, TrainFront, Trash2 } from "lucide-react";
 import { PriceDisplay } from "@/components/price-display";
-import type { Asset, AssetFeatureAddon } from "@/lib/api";
+import { formatVersion, type Asset, type AssetFeatureAddon } from "@/lib/api";
 import { downloadAsset, downloadAddon, downloadInvoice, removeFromWishlist, type DownloadLog, type StoreOrder, type WishlistItem, userGet, verifyPayment } from "@/lib/store-api";
 
 type AccountListProps = {
@@ -250,7 +250,7 @@ export function AccountList({ type }: AccountListProps) {
                 </Link>
                 <p className="mt-2 text-sm text-slate-400">{row.meta}</p>
                 <div className="mt-3 flex flex-wrap gap-2 text-xs text-slate-300">
-                  <span className="rounded border border-white/10 px-2 py-1">v{row.asset.version}</span>
+                  <span className="rounded border border-white/10 px-2 py-1">{formatVersion(row.asset.version)}</span>
                   <span className="rounded border border-white/10 px-2 py-1">{row.asset.file_size}</span>
                   <span className="rounded border border-white/10 px-2 py-1"><PriceDisplay asset={row.asset} compact /></span>
                   {row.status ? <span className="rounded border border-white/10 px-2 py-1">{row.status}</span> : null}
@@ -382,7 +382,7 @@ export function AccountList({ type }: AccountListProps) {
                               className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-600 to-orange-600 px-3.5 py-2 text-xs font-bold text-white shadow-glow transition-all hover:from-amber-500 hover:to-orange-500"
                             >
                               <Sparkles size={15} />
-                              <span>Unlock v{row.asset.paid_update_version || row.asset.version} (₹{row.asset.update_price || "10"})</span>
+                              <span>Unlock {formatVersion(row.asset.paid_update_version || row.asset.version)} (₹{row.asset.update_price || "10"})</span>
                             </Link>
                           )
                         ) : (
