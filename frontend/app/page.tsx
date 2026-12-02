@@ -39,6 +39,8 @@ function getCategoryIcon(slug: string) {
       return Download;
     case "premium-downloads":
       return Sparkles;
+    case "combo-pass":
+      return Layers;
     default:
       return Layers;
   }

@@ -437,7 +437,8 @@ export const fallbackCategories: Category[] = [
   { id: 5, name: "Textures", slug: "textures", description: "Liveries and scenery textures", icon: "Palette" },
   { id: 6, name: "Free Downloads", slug: "free-downloads", description: "Free assets for logged-in users", icon: "Download" },
   { id: 7, name: "Premium Downloads", slug: "premium-downloads", description: "Paid GJS Production packs", icon: "BadgeIndianRupee" },
-  { id: 8, name: "Nameboard", slug: "nameboard", description: "Coach and locomotive LED dot-matrix destination nameboards & board templates", icon: "LayoutTemplate" }
+  { id: 8, name: "Nameboard", slug: "nameboard", description: "Coach and locomotive LED dot-matrix destination nameboards & board templates", icon: "LayoutTemplate" },
+  { id: 9, name: "Combo & Pass", slug: "combo-pass", description: "Discounted multi-product bundles and Season / VIP Passes", icon: "Layers" }
 ];
 
 export const fallbackAssets: Asset[] = [

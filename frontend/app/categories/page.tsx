@@ -33,6 +33,10 @@ function getCategoryIcon(slug: string) {
     case "nameboard":
     case "nameboards":
       return LayoutTemplate;
+    case "combo-pass":
+    case "combo":
+    case "pass":
+      return Layers;
     default:
       return Layers;
   }
