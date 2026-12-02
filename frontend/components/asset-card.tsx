@@ -4,7 +4,7 @@ import { ArrowUpRight, Download, Star, TrainFront } from "lucide-react";
 import { AssetCardTimer } from "@/components/countdown-timer";
 import { PriceDisplay } from "@/components/price-display";
 import { WishlistButton } from "@/components/wishlist-button";
-import { formatVersion, type Asset } from "@/lib/api";
+import { formatVersion, normalizeImageUrl, type Asset } from "@/lib/api";
 
 export function AssetCard({
   asset,
@@ -34,7 +34,7 @@ export function AssetCard({
         <div className="relative flex aspect-video items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_center,#17385d,#05070b_80%)]">
           {asset.thumbnail ? (
             <Image
-              src={asset.thumbnail}
+              src={normalizeImageUrl(asset.thumbnail)}
               alt={asset.title}
               fill
               sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"

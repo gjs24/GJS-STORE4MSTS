@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { TrainFront } from "lucide-react";
 import { useEffect, useState } from "react";
+import { normalizeImageUrl } from "@/lib/api";
 
 type HomeHeroSlideshowProps = {
   images: string[];
@@ -11,7 +12,7 @@ type HomeHeroSlideshowProps = {
 
 export function HomeHeroSlideshow({ images, alt }: HomeHeroSlideshowProps) {
   const [activeIndex, setActiveIndex] = useState(0);
-  const cleanImages = images.filter(Boolean);
+  const cleanImages = images.map((src) => normalizeImageUrl(src)).filter(Boolean);
 
   useEffect(() => {
     if (cleanImages.length <= 1) return;

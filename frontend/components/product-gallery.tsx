@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Expand, Play, TrainFront, X } from "lucide-react";
-import type { Asset } from "@/lib/api";
+import { normalizeImageUrl, type Asset } from "@/lib/api";
 
 type GalleryItem = {
   id: string | number;
@@ -38,11 +38,12 @@ export function ProductGallery({ asset }: { asset: Asset }) {
     const list: GalleryItem[] = [];
 
     // Main thumbnail
-    if (asset.thumbnail) {
+    const mainThumb = normalizeImageUrl(asset.thumbnail);
+    if (mainThumb) {
       list.push({
         id: "main-thumb",
         type: "image",
-        url: asset.thumbnail,
+        url: mainThumb,
         title: `${asset.title} - Main Preview`,
       });
     }
@@ -50,11 +51,12 @@ export function ProductGallery({ asset }: { asset: Asset }) {
     // Associated backend images
     if (asset.images && asset.images.length > 0) {
       asset.images.forEach((img, idx) => {
-        if (img.image) {
+        const imgUrl = normalizeImageUrl(img.image);
+        if (imgUrl) {
           list.push({
             id: `img-${img.id || idx}`,
             type: "image",
-            url: img.image,
+            url: imgUrl,
             title: img.alt_text || `${asset.title} - View ${idx + 1}`,
           });
         }
@@ -65,7 +67,7 @@ export function ProductGallery({ asset }: { asset: Asset }) {
     if (asset.gallery_image_urls) {
       const urls = asset.gallery_image_urls
         .split(/\r?\n/)
-        .map((u) => u.trim())
+        .map((u) => normalizeImageUrl(u))
         .filter(Boolean);
       urls.forEach((url, idx) => {
         list.push({

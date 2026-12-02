@@ -6,6 +6,20 @@ export function formatVersion(version?: string | null): string {
   return /^v/i.test(trimmed) ? trimmed : `v${trimmed}`;
 }
 
+export function normalizeImageUrl(url?: string | null): string {
+  const trimmed = (url || "").trim();
+  if (!trimmed) return "";
+  const driveFileMatch = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
+  if (driveFileMatch?.[1]) {
+    return `https://lh3.googleusercontent.com/d/${driveFileMatch[1]}`;
+  }
+  const driveIdMatch = trimmed.match(/(?:drive\.google\.com|drive\.usercontent\.google\.com)\/(?:uc|open|thumbnail|download)\b[^#]*?[?&]id=([a-zA-Z0-9_-]+)/i);
+  if (driveIdMatch?.[1]) {
+    return `https://lh3.googleusercontent.com/d/${driveIdMatch[1]}`;
+  }
+  return trimmed;
+}
+
 export type Category = {
   id: number;
   name: string;
