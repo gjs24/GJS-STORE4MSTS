@@ -385,6 +385,14 @@ export function AccountList({ type }: AccountListProps) {
                               <span>Unlock {formatVersion(row.asset.paid_update_version || row.asset.version)} (₹{row.asset.update_price || "10"})</span>
                             </Link>
                           )
+                        ) : row.asset.is_combo_pack && !row.asset.has_file ? (
+                          <Link
+                            href={`/assets/${row.asset.slug}#combo-pack-items`}
+                            className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-purple-600 px-3.5 py-2 text-xs font-bold text-white shadow-glow transition-all hover:from-indigo-500 hover:to-purple-500"
+                          >
+                            <PackageCheck size={15} />
+                            <span>Open Pack Items ({row.asset.combo_items_summary?.length || row.asset.combo_items?.length || 0})</span>
+                          </Link>
                         ) : (
                           <button
                             onClick={() => handleDownload(row.asset!)}

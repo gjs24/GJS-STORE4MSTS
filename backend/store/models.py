@@ -201,6 +201,53 @@ class Asset(models.Model):
         validators=[MinValueValidator(Decimal("0.00"))],
         help_text="Optional pre-defined festival selling price (INR) when a festival offer is active.",
     )
+    is_combo_pack = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text="Mark this product as a Combo Pack / Pass bundling multiple store products at a single price.",
+    )
+    combo_pass_type = models.CharField(
+        max_length=20,
+        choices=[("COMBO", "Combo Pack"), ("PASS", "Season / VIP Pass")],
+        default="COMBO",
+        help_text="Display style: Combo Pack or Season / VIP Pass.",
+    )
+    combo_items = models.ManyToManyField(
+        "self",
+        symmetrical=False,
+        blank=True,
+        related_name="included_in_packs",
+        help_text="Products included in this Combo Pack / Pass (supports both released and upcoming products).",
+    )
+    combo_board_templates = models.ManyToManyField(
+        "BoardTemplate",
+        blank=True,
+        related_name="included_in_packs",
+        help_text="Optional extra Board Studio templates unlocked with this Combo Pack / Pass.",
+    )
+    combo_include_addons = models.BooleanField(
+        default=True,
+        help_text="Automatically unlock active feature add-ons for bundled products.",
+    )
+    combo_include_board_templates = models.BooleanField(
+        default=True,
+        help_text="Automatically unlock linked Board Studio templates of bundled products.",
+    )
+    combo_auto_grant_future_items = models.BooleanField(
+        default=True,
+        help_text="If enabled, existing buyers of this Pass automatically unlock new items added to it later.",
+    )
+    combo_prorate_owned = models.BooleanField(
+        default=False,
+        help_text="Automatically deduct a proportional loyalty credit for bundled items the user already owns.",
+    )
+    combo_min_prorated_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00"))],
+        help_text="Minimum payable price (INR) when smart proration is enabled.",
+    )
     download_count = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -239,14 +286,21 @@ class Asset(models.Model):
         except Exception:
             pass
 
-        # Check if user owns base product (paid/approved non-blocked order)
+        # Check if user owns base product (paid/approved non-blocked order, directly or via Combo Pack)
         has_paid_base = self.orders.filter(
             user=user,
             status__in=["PAID", "APPROVED"],
         ).exclude(status="BLOCKED").exists()
 
         if not has_paid_base:
-            return False, False
+            has_paid_pack = Order.objects.filter(
+                user=user,
+                asset__is_combo_pack=True,
+                asset__combo_items=self,
+                status__in=["PAID", "APPROVED"],
+            ).exclude(status="BLOCKED").exists()
+            if not has_paid_pack:
+                return False, False
 
         # User owns the product. Does the product require a paid update?
         update_price = self.update_price or Decimal("0.00")
@@ -268,12 +322,21 @@ class Asset(models.Model):
         ).exists():
             return True, False
 
-        # Did the user buy the asset AFTER the update was released?
-        if self.update_released_at and self.orders.filter(
-            user=user,
-            status__in=["PAID", "APPROVED"],
-            created_at__gte=self.update_released_at,
-        ).exclude(order_type="UPGRADE").exclude(status="BLOCKED").exists():
+        # Did the user buy the asset (or a Combo Pack containing it) AFTER the update was released?
+        if self.update_released_at and (
+            self.orders.filter(
+                user=user,
+                status__in=["PAID", "APPROVED"],
+                created_at__gte=self.update_released_at,
+            ).exclude(order_type="UPGRADE").exclude(status="BLOCKED").exists()
+            or Order.objects.filter(
+                user=user,
+                asset__is_combo_pack=True,
+                asset__combo_items=self,
+                status__in=["PAID", "APPROVED"],
+                created_at__gte=self.update_released_at,
+            ).exclude(status="BLOCKED").exists()
+        ):
             # Auto-unlock for new buyers who purchased after update release
             self.user_update_unlocks.get_or_create(user=user, version=effective_version)
             return True, False
@@ -414,12 +477,26 @@ class BoardTemplate(models.Model):
         if UserBoardUnlock.objects.filter(user=user, template=self).exists():
             return True
         from .models import Order
-        return Order.objects.filter(
+        if Order.objects.filter(
             user=user,
             asset__board_template=self,
             asset__bundle_board_template_free=True,
             status__in=[Order.Status.APPROVED, Order.Status.PAID],
             download_enabled=True,
+        ).exists():
+            return True
+        return Order.objects.filter(
+            user=user,
+            asset__is_combo_pack=True,
+            status__in=[Order.Status.APPROVED, Order.Status.PAID],
+            download_enabled=True,
+        ).filter(
+            models.Q(asset__combo_board_templates=self)
+            | models.Q(
+                asset__combo_include_board_templates=True,
+                asset__combo_items__board_template=self,
+                asset__combo_items__bundle_board_template_free=True,
+            )
         ).exists()
 
 

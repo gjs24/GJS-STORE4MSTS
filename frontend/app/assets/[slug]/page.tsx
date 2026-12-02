@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { CheckCircle2, HardDriveDownload, ShieldCheck, Star, TrainFront } from "lucide-react";
 import { AssetActions } from "@/components/asset-actions";
+import { ComboPackContents } from "@/components/combo-pack-contents";
 import { CountdownTimer } from "@/components/countdown-timer";
 import { PriceDisplay } from "@/components/price-display";
 import { ProductGallery } from "@/components/product-gallery";
@@ -493,6 +494,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ sl
               </div>
             );
           })()}
+          <ComboPackContents asset={asset} />
           <AssetActions asset={asset} />
           <div className="mt-6 grid gap-3 text-sm text-slate-300 sm:grid-cols-2">
             <span className="flex items-center gap-2 rounded border border-white/10 bg-white/[0.03] p-3">

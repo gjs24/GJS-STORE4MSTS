@@ -1,0 +1,142 @@
+from datetime import timedelta
+from decimal import Decimal
+from django.contrib.auth.models import User
+from django.test import TestCase
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from .models import Asset, BoardTemplate, Category, Order
+from .views import grant_board_unlock_if_applicable
+
+
+class ComboPackTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(username="buyer", email="buyer@example.com", password="Password123!")
+        self.category = Category.objects.create(name="Trains", slug="trains")
+
+        self.board_tpl = BoardTemplate.objects.create(
+            id="vb_board_test",
+            name="VB Test Board",
+            is_paid=True,
+            price=Decimal("29.00"),
+            published=True,
+        )
+
+        self.vb1 = Asset.objects.create(
+            title="Vande Bharat Dual Livery",
+            slug="vb-dual",
+            category=self.category,
+            short_description="VB Dual",
+            description="VB Dual desc",
+            price=Decimal("200.00"),
+            original_price=Decimal("300.00"),
+            board_template=self.board_tpl,
+            bundle_board_template_free=True,
+            is_published=True,
+        )
+        self.vb2 = Asset.objects.create(
+            title="Vande Bharat Sleeper",
+            slug="vb-sleeper",
+            category=self.category,
+            short_description="VB Sleeper",
+            description="VB Sleeper desc",
+            price=Decimal("300.00"),
+            original_price=Decimal("400.00"),
+            is_published=True,
+        )
+        self.vb_upcoming = Asset.objects.create(
+            title="Vande Bharat V3 Upcoming",
+            slug="vb-v3-upcoming",
+            category=self.category,
+            short_description="Upcoming VB V3",
+            description="Upcoming desc",
+            price=Decimal("400.00"),
+            original_price=Decimal("500.00"),
+            is_upcoming=True,
+            release_date=timezone.now() + timedelta(days=7),
+            is_published=True,
+        )
+
+        self.pack = Asset.objects.create(
+            title="Vande Bharat Mega Pass",
+            slug="vb-mega-pass",
+            category=self.category,
+            short_description="All 3 VB trains",
+            description="Mega pass",
+            price=Decimal("600.00"),
+            original_price=Decimal("900.00"),
+            is_combo_pack=True,
+            combo_pass_type="PASS",
+            combo_include_board_templates=True,
+            is_published=True,
+        )
+        self.pack.combo_items.add(self.vb1, self.vb2, self.vb_upcoming)
+
+    def test_combo_pack_unlocks_released_and_auto_unlocks_upcoming_on_release(self):
+        order = Order.objects.create(
+            user=self.user,
+            asset=self.pack,
+            amount=self.pack.price,
+            status=Order.Status.PAID,
+            download_enabled=True,
+        )
+        grant_board_unlock_if_applicable(order)
+
+        self.client.force_authenticate(user=self.user)
+
+        # Released items are immediately downloadable
+        res1 = self.client.get(f"/api/assets/{self.vb1.slug}/")
+        self.assertEqual(res1.status_code, 200)
+        self.assertTrue(res1.data["can_download"])
+
+        res2 = self.client.get(f"/api/assets/{self.vb2.slug}/")
+        self.assertEqual(res2.status_code, 200)
+        self.assertTrue(res2.data["can_download"])
+
+        # Linked BoardTemplate is unlocked
+        self.assertTrue(self.board_tpl.can_user_customize(self.user))
+
+        # Upcoming item is marked pre-booked / owned via pass, but locked until release
+        res_up = self.client.get(f"/api/assets/{self.vb_upcoming.slug}/")
+        self.assertEqual(res_up.status_code, 200)
+        self.assertTrue(res_up.data["user_has_prebooked"])
+        self.assertFalse(res_up.data["can_download"])
+
+        # Once release_date passes, upcoming item auto-unlocks with no new order
+        self.vb_upcoming.release_date = timezone.now() - timedelta(minutes=1)
+        self.vb_upcoming.save(update_fields=["release_date"])
+
+        res_up_after = self.client.get(f"/api/assets/{self.vb_upcoming.slug}/")
+        self.assertTrue(res_up_after.data["can_download"])
+
+        # Blocking the pack order revokes access to bundled items
+        order.status = Order.Status.BLOCKED
+        order.download_enabled = False
+        order.save(update_fields=["status", "download_enabled"])
+
+        res1_blocked = self.client.get(f"/api/assets/{self.vb1.slug}/")
+        self.assertFalse(res1_blocked.data["can_download"])
+
+    def test_combo_pack_smart_proration_and_summary(self):
+        self.pack.combo_prorate_owned = True
+        self.pack.combo_min_prorated_price = Decimal("150.00")
+        self.pack.save(update_fields=["combo_prorate_owned", "combo_min_prorated_price"])
+
+        # User already owns 1 of the 3 items (vb1)
+        Order.objects.create(
+            user=self.user,
+            asset=self.vb1,
+            amount=self.vb1.price,
+            status=Order.Status.PAID,
+            download_enabled=True,
+        )
+
+        self.client.force_authenticate(user=self.user)
+        res = self.client.get(f"/api/assets/{self.pack.slug}/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["combo_owned_count"], 1)
+        self.assertEqual(res.data["combo_total_value"], "900.00")
+        # 1/3 of 600.00 = 200.00 discount -> 400.00
+        self.assertEqual(res.data["combo_proration_discount"], "200.00")
+        self.assertEqual(res.data["user_effective_price"], "400.00")

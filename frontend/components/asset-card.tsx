@@ -94,7 +94,13 @@ export function AssetCard({
           </div>
 
           {/* Special Deal / Trending Sub-Badge */}
-          {asset.prebooking_enabled && asset.is_upcoming ? (
+          {asset.is_combo_pack ? (
+            <span className="absolute bottom-2.5 left-3 rounded-md bg-gradient-to-r from-indigo-600 to-purple-600 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white shadow-md flex items-center gap-1">
+              <span>{asset.combo_pass_type === "PASS" ? "🎫" : "🎁"}</span>
+              {asset.combo_pass_type === "PASS" ? "Season Pass" : "Combo Pack"}
+              {asset.combo_items_summary?.length ? ` · ${asset.combo_items_summary.length} Items` : ""}
+            </span>
+          ) : asset.prebooking_enabled && asset.is_upcoming ? (
             <span className="absolute bottom-2.5 left-3 rounded-md bg-gradient-to-r from-cyan-600 to-blue-600 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white shadow-md flex items-center gap-1">
               <span>🚀</span> Pre-Booking Open
             </span>

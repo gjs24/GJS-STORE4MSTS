@@ -5,6 +5,12 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2, Save } from "lucide-react";
 import { AdminLoginNote } from "@/components/admin-login-note";
 import { AdminLayout } from "@/components/admin-table";
+import {
+  ComboPackBuilder,
+  DEFAULT_COMBO_PACK_CONFIG,
+  appendComboPackFormData,
+  type ComboPackConfig,
+} from "@/components/admin/combo-pack-builder";
 import { adminGet, adminGetRequired, adminPatchForm, formatDateTimeLocal, toIsoDateTimeOrEmpty, type AdminNotifyRequest } from "@/lib/admin-api";
 import { fallbackCategories, type Asset, type Category } from "@/lib/api";
 import type { DownloadLog } from "@/lib/store-api";
@@ -58,6 +64,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
   const [allowSeparateBoardPurchase, setAllowSeparateBoardPurchase] = useState<boolean>(true);
   const [hasPaidUpdate, setHasPaidUpdate] = useState<boolean>(false);
   const [updatePrice, setUpdatePrice] = useState<string>("10.00");
+  const [comboConfig, setComboConfig] = useState<ComboPackConfig>(DEFAULT_COMBO_PACK_CONFIG);
   const [paidUpdateVersion, setPaidUpdateVersion] = useState<string>("");
   const [updateNotes, setUpdateNotes] = useState<string>("");
   const [distributionStopped, setDistributionStopped] = useState<boolean>(false);
@@ -114,6 +121,17 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
           setFestivalPrice(
             data.festival_price !== null && data.festival_price !== undefined ? String(data.festival_price) : ""
           );
+          setComboConfig({
+            is_combo_pack: Boolean(data.is_combo_pack),
+            combo_pass_type: (data.combo_pass_type as "COMBO" | "PASS") || "COMBO",
+            combo_items: Array.isArray(data.combo_items) ? data.combo_items : [],
+            combo_board_templates: Array.isArray(data.combo_board_templates) ? data.combo_board_templates : [],
+            combo_include_addons: data.combo_include_addons !== false,
+            combo_include_board_templates: data.combo_include_board_templates !== false,
+            combo_auto_grant_future_items: data.combo_auto_grant_future_items !== false,
+            combo_prorate_owned: Boolean(data.combo_prorate_owned),
+            combo_min_prorated_price: data.combo_min_prorated_price ? String(data.combo_min_prorated_price) : "0.00",
+          });
           setMessage("");
         })
         .catch((error) => {
@@ -198,6 +216,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
     );
     formData.set("distribution_stop_downloads", String(distributionStopDownloads));
     formData.set("festival_price", !isFree && festivalPrice.trim() !== "" ? festivalPrice.trim() : "");
+    appendComboPackFormData(formData, comboConfig);
 
     if (file instanceof File && file.size === 0) {
       formData.delete("download_file");
@@ -1069,6 +1088,14 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
           <textarea name="manual_content" defaultValue={asset.manual_content || ""} placeholder="### Train Operations Guide&#10;&#10;1. Reverser forward...&#10;2. Pantograph up..." rows={6} className="mt-2 w-full rounded border border-white/10 bg-black/40 px-3 py-3 font-mono text-sm" />
           <span className="mt-1 block text-xs text-slate-400">Custom driving instructions, operating guidelines, and sound configurations for this train.</span>
         </label>
+        <ComboPackBuilder
+          config={comboConfig}
+          onChange={setComboConfig}
+          availableAssets={availableAssets}
+          boardTemplates={boardTemplates}
+          currentAssetId={asset.id}
+          sellingPrice={isFree ? 0 : Number(asset.price || 0)}
+        />
         <label className="block md:col-span-2">
           <span className="text-sm text-slate-300">Replace ZIP file</span>
           <input name="download_file" type="file" accept=".zip" onChange={(event) => setPackageInfo(fileStatus(event.currentTarget.files?.[0]))} className="mt-2 w-full rounded border border-white/10 bg-black/40 px-3 py-3 text-sm" />

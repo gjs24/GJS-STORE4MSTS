@@ -1,0 +1,181 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useState } from "react";
+import { CheckCircle2, Clock, Download, Layers, Loader2, Sparkles, TrainFront } from "lucide-react";
+import { formatVersion, normalizeImageUrl, type Asset } from "@/lib/api";
+import { downloadAsset } from "@/lib/store-api";
+
+export function ComboPackContents({ asset }: { asset: Asset }) {
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [statusMessage, setStatusMessage] = useState("");
+
+  if (!asset.is_combo_pack || !asset.combo_items_summary || asset.combo_items_summary.length === 0) {
+    return null;
+  }
+
+  const items = asset.combo_items_summary;
+  const totalValue = Number(asset.combo_total_value || 0);
+  const savings = Number(asset.combo_savings_amount || 0);
+  const prorationDiscount = Number(asset.combo_proration_discount || 0);
+  const userOwnsPack = Boolean(asset.user_owns_base || asset.can_download);
+
+  async function handleDownloadItem(itemId: number, title: string) {
+    setBusyId(itemId);
+    setStatusMessage("");
+    try {
+      const result = await downloadAsset(itemId);
+      const link = document.createElement("a");
+      link.href = result.url;
+      if (result.filename) {
+        link.download = result.filename;
+      } else {
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+      }
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      if (result.revoke) {
+        window.setTimeout(result.revoke, 60000);
+      }
+      setStatusMessage(`Download started for ${title}.`);
+    } catch (err) {
+      setStatusMessage(err instanceof Error ? err.message : `Could not download ${title}.`);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div
+      id="combo-pack-items"
+      className="mt-6 rounded-2xl border border-indigo-500/35 bg-gradient-to-br from-indigo-950/35 via-slate-900/75 to-black/70 p-5 shadow-xl space-y-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/40 bg-indigo-500/20 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-indigo-200">
+              <Layers size={12} />
+              {asset.combo_pass_type === "PASS" ? "Season / VIP Pass" : "Combo Pack"}
+            </span>
+            <span className="text-xs font-semibold text-slate-300">{items.length} Products Included</span>
+          </div>
+          <h2 className="mt-1.5 text-lg font-extrabold text-white">
+            {userOwnsPack ? "Your Unlocked Pack Library" : "What's Included in This Pack"}
+          </h2>
+        </div>
+
+        {totalValue > 0 && (
+          <div className="text-right">
+            <p className="text-[11px] uppercase tracking-wider text-slate-400">Combined Value</p>
+            <p className="text-sm font-bold text-slate-300 line-through">₹{totalValue.toFixed(2)}</p>
+            {savings > 0 && (
+              <p className="text-xs font-extrabold text-emerald-400">Save ₹{savings.toFixed(2)}</p>
+            )}
+          </div>
+        )}
+      </div>
+
+      {prorationDiscount > 0 && !userOwnsPack && (
+        <div className="flex items-center gap-2 rounded-lg border border-emerald-500/35 bg-emerald-950/35 px-3.5 py-2.5 text-xs text-emerald-200">
+          <Sparkles size={15} className="shrink-0 text-emerald-400" />
+          <span>
+            <strong>Complete Your Pack Credit Applied:</strong> You already own {asset.combo_owned_count}{" "}
+            {asset.combo_owned_count === 1 ? "item" : "items"} — saving an extra{" "}
+            <strong>₹{prorationDiscount.toFixed(2)}</strong>!
+          </span>
+        </div>
+      )}
+
+      <div className="space-y-2.5">
+        {items.map((item) => {
+          const thumb = normalizeImageUrl(item.thumbnail);
+          return (
+            <div
+              key={item.id}
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/40 p-3 transition hover:border-white/20"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="relative h-14 w-24 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-slate-900 flex items-center justify-center">
+                  {thumb ? (
+                    <Image src={thumb} alt={item.title} fill sizes="96px" className="object-cover" />
+                  ) : (
+                    <TrainFront size={22} className="text-slate-500" />
+                  )}
+                </div>
+
+                <div className="min-w-0">
+                  <Link
+                    href={`/assets/${item.slug}`}
+                    className="block truncate text-sm font-bold text-white hover:text-rail-amber transition-colors"
+                  >
+                    {item.title}
+                  </Link>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                    <span className="text-slate-400">{formatVersion(item.version)}</span>
+                    <span className="text-white/20">•</span>
+                    <span className="text-slate-300 font-semibold">
+                      Value: {Number(item.price) > 0 ? `₹${item.price}` : "Free"}
+                    </span>
+                    {item.is_upcoming ? (
+                      <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 border border-amber-400/30 px-1.5 py-0.5 font-semibold text-amber-300">
+                        <Clock size={11} />
+                        {item.release_date
+                          ? `Releases ${new Date(item.release_date).toLocaleDateString("en-IN", { dateStyle: "medium" })}`
+                          : "Upcoming (Auto-Unlocks)"}
+                      </span>
+                    ) : item.already_owned && !userOwnsPack ? (
+                      <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 border border-emerald-400/30 px-1.5 py-0.5 font-semibold text-emerald-300">
+                        <CheckCircle2 size={11} /> Already Owned
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {item.can_download ? (
+                  <button
+                    type="button"
+                    disabled={busyId === item.id}
+                    onClick={() => handleDownloadItem(item.id, item.title)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-rail-red hover:bg-rail-red/90 px-3 py-2 text-xs font-bold text-white transition disabled:opacity-60"
+                  >
+                    {busyId === item.id ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+                    <span>{busyId === item.id ? "Preparing..." : "Download"}</span>
+                  </button>
+                ) : userOwnsPack && item.is_upcoming ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-950/40 px-3 py-1.5 text-xs font-semibold text-cyan-200">
+                    <CheckCircle2 size={13} /> Unlocked on Release
+                  </span>
+                ) : (
+                  <Link
+                    href={`/assets/${item.slug}`}
+                    className="inline-flex items-center rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-200 transition"
+                  >
+                    View Item
+                  </Link>
+                )}
+
+                {userOwnsPack && item.board_template && (
+                  <Link
+                    href={`/board-studio?template=${item.board_template.id}`}
+                    className="inline-flex items-center rounded-lg border border-emerald-500/35 bg-emerald-950/35 hover:bg-emerald-900/50 px-2.5 py-1.5 text-xs font-semibold text-emerald-300 transition"
+                  >
+                    Board Studio
+                  </Link>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {statusMessage && (
+        <p className="text-xs font-medium text-rail-amber">{statusMessage}</p>
+      )}
+    </div>
+  );
+}

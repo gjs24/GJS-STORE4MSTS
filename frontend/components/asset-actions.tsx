@@ -375,6 +375,11 @@ export function AssetActions({ asset }: { asset: Asset }) {
       }
       return;
     }
+    if (activeAsset.is_combo_pack && activeAsset.can_download && !activeAsset.has_file) {
+      document.getElementById("combo-pack-items")?.scrollIntoView({ behavior: "smooth" });
+      setMessage("Your Combo Pack is unlocked! Download each included item from the pack list above.");
+      return;
+    }
     if (!(await requireLogin())) return;
     setBusy(true);
     setMessage(
@@ -594,6 +599,9 @@ export function AssetActions({ asset }: { asset: Asset }) {
       return activeAsset.coming_soon_button_text || "Notify Me";
     }
     if (activeAsset.is_free || activeAsset.can_download) {
+      if (activeAsset.is_combo_pack && activeAsset.can_download && !activeAsset.has_file) {
+        return "✅ Pack Unlocked — Download Items Above";
+      }
       return isUpcoming ? "Early Access Download" : "Download package";
     }
     if (isUpcoming) {

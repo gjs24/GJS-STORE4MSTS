@@ -5,6 +5,12 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2, Save } from "lucide-react";
 import { AdminLoginNote } from "@/components/admin-login-note";
 import { AdminLayout } from "@/components/admin-table";
+import {
+  ComboPackBuilder,
+  DEFAULT_COMBO_PACK_CONFIG,
+  appendComboPackFormData,
+  type ComboPackConfig,
+} from "@/components/admin/combo-pack-builder";
 import { adminGet, adminPostForm, toIsoDateTimeOrEmpty } from "@/lib/admin-api";
 import { fallbackCategories, type Asset, type Category } from "@/lib/api";
 
@@ -55,6 +61,8 @@ export default function CreateAssetPage() {
   );
   const [distributionStopDownloads, setDistributionStopDownloads] = useState<boolean>(false);
   const [festivalPrice, setFestivalPrice] = useState<string>("");
+  const [comboConfig, setComboConfig] = useState<ComboPackConfig>(DEFAULT_COMBO_PACK_CONFIG);
+  const [sellingPriceInput, setSellingPriceInput] = useState<string>("99.00");
 
   useEffect(() => {
     adminGet<Category[]>("/admin/categories/", fallbackCategories).then(setCategories);
@@ -111,6 +119,7 @@ export default function CreateAssetPage() {
       );
       formData.set("distribution_stop_downloads", String(distributionStopDownloads));
       formData.set("festival_price", !isFree && festivalPrice.trim() !== "" ? festivalPrice.trim() : "");
+      appendComboPackFormData(formData, comboConfig);
       formData.set("prebooking_downloads_unlocked", String(prebookingDownloadsUnlocked));
       formData.set("prebooking_slots", String(prebookingSlots || 0));
       formData.delete("early_access_required_assets");
@@ -220,7 +229,7 @@ export default function CreateAssetPage() {
         </label>
         <label className="block">
           <span className="text-sm text-slate-300">Selling price in ₹ / INR</span>
-          <input name="price" type="number" min="0" step="0.01" disabled={isFree} defaultValue="99.00" className="mt-2 w-full rounded border border-white/10 bg-black/40 px-3 py-3 disabled:opacity-50" />
+          <input name="price" type="number" min="0" step="0.01" disabled={isFree} value={isFree ? "0.00" : sellingPriceInput} onChange={(e) => setSellingPriceInput(e.target.value)} className="mt-2 w-full rounded border border-white/10 bg-black/40 px-3 py-3 disabled:opacity-50" />
           <span className="mt-1 block text-xs text-slate-500">{isFree ? "Free product price will be saved as ₹0.00." : "Example: 149.00, 349.00, 999.00"}</span>
         </label>
         <label className="block">
@@ -897,6 +906,13 @@ export default function CreateAssetPage() {
           <textarea name="manual_content" placeholder="### Train Operations Guide&#10;&#10;1. Reverser forward...&#10;2. Pantograph up..." rows={6} className="mt-2 w-full rounded border border-white/10 bg-black/40 px-3 py-3 font-mono text-sm" />
           <span className="mt-1 block text-xs text-slate-400">Custom driving instructions, operating guidelines, and sound configurations for this train.</span>
         </label>
+        <ComboPackBuilder
+          config={comboConfig}
+          onChange={setComboConfig}
+          availableAssets={availableAssets}
+          boardTemplates={boardTemplates}
+          sellingPrice={isFree ? 0 : Number(sellingPriceInput || 0)}
+        />
         <label className="block md:col-span-2">
           <span className="text-sm text-slate-300">Asset ZIP file</span>
           <input name="download_file" type="file" accept=".zip" onChange={(event) => setPackageInfo(fileStatus(event.currentTarget.files?.[0]))} className="mt-2 w-full rounded border border-white/10 bg-black/40 px-3 py-3 text-sm" />

@@ -9,6 +9,11 @@ from django.db.models import Avg, Q
 from django.utils import timezone
 from rest_framework import serializers
 
+from .combo_packs import (
+    calculate_combo_pack_pricing,
+    user_has_combo_pack_access,
+    user_owns_asset_or_pack,
+)
 from .early_access import get_cached_early_access_status
 from .festival import calculate_festival_asset_price, get_live_festival_data
 from .models import (
@@ -359,6 +364,13 @@ class AssetListSerializer(serializers.ModelSerializer):
     board_template = serializers.SerializerMethodField()
     user_owns_base = serializers.SerializerMethodField()
     user_requires_update = serializers.SerializerMethodField()
+    combo_items = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
+    combo_board_templates = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
+    combo_items_summary = serializers.SerializerMethodField()
+    combo_total_value = serializers.SerializerMethodField()
+    combo_savings_amount = serializers.SerializerMethodField()
+    combo_proration_discount = serializers.SerializerMethodField()
+    combo_owned_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Asset
@@ -439,6 +451,20 @@ class AssetListSerializer(serializers.ModelSerializer):
             "distribution_stopped_message",
             "distribution_stop_downloads",
             "festival_price",
+            "is_combo_pack",
+            "combo_pass_type",
+            "combo_items",
+            "combo_board_templates",
+            "combo_include_addons",
+            "combo_include_board_templates",
+            "combo_auto_grant_future_items",
+            "combo_prorate_owned",
+            "combo_min_prorated_price",
+            "combo_items_summary",
+            "combo_total_value",
+            "combo_savings_amount",
+            "combo_proration_discount",
+            "combo_owned_count",
             "user_owns_base",
             "user_requires_update",
             "download_count",
@@ -498,7 +524,85 @@ class AssetListSerializer(serializers.ModelSerializer):
         ret["festival_ends_at"] = fest_meta["festival_ends_at"] if fest_meta else None
         ret["festival_discount_percent"] = ret["discount_percent"] if fest_active else 0
         ret["user_festival_offer_active"] = bool(ea.get("festival_offer_active"))
+
+        if getattr(instance, "is_combo_pack", False):
+            user = getattr(request, "user", None) if request else None
+            base_eff = Decimal(ea.get("effective_price") if ea else display_price)
+            combo_info = calculate_combo_pack_pricing(instance, base_eff, user=user)
+            ret["user_effective_price"] = f"{combo_info['effective_price']:.2f}"
+            ret["combo_total_value"] = f"{combo_info['total_value']:.2f}"
+            ret["combo_savings_amount"] = f"{combo_info['savings_vs_total']:.2f}"
+            ret["combo_proration_discount"] = f"{combo_info['proration_discount']:.2f}"
+            ret["combo_owned_count"] = len(combo_info["owned_ids"])
+
         return ret
+
+    def _get_combo_pricing_cached(self, obj):
+        cache = self.context.setdefault("_combo_pricing_cache", {})
+        if obj.pk not in cache:
+            request = self.context.get("request")
+            user = getattr(request, "user", None) if request else None
+            ea = get_cached_early_access_status(obj, request)
+            cache[obj.pk] = calculate_combo_pack_pricing(obj, Decimal(ea.get("effective_price", obj.price)), user=user)
+        return cache[obj.pk]
+
+    def get_combo_items_summary(self, obj):
+        if not getattr(obj, "is_combo_pack", False):
+            return []
+        request = self.context.get("request")
+        user = getattr(request, "user", None) if request else None
+        info = self._get_combo_pricing_cached(obj)
+        owned_ids = info["owned_ids"]
+        now = timezone.now()
+        summary = []
+        for item in info["items"]:
+            thumb = item.thumbnail_url or ""
+            if not thumb and item.thumbnail:
+                try:
+                    url = item.thumbnail.url
+                    thumb = request.build_absolute_uri(url) if request and not url.startswith(("http://", "https://")) else url
+                except Exception:
+                    thumb = ""
+            is_released_by_schedule = bool(item.release_date and now >= item.release_date)
+            is_upcoming_effective = bool(item.is_upcoming and not is_released_by_schedule)
+            summary.append({
+                "id": item.id,
+                "title": item.title,
+                "slug": item.slug,
+                "version": item.version,
+                "price": f"{item.price:.2f}",
+                "thumbnail": thumb,
+                "simulator_type": item.simulator_type,
+                "is_upcoming": is_upcoming_effective,
+                "release_date": item.release_date,
+                "already_owned": item.id in owned_ids,
+                "can_download": can_user_download_asset(request, item) if user and user.is_authenticated else False,
+                "board_template": {
+                    "id": item.board_template.id,
+                    "name": item.board_template.name,
+                } if item.board_template_id and getattr(item, "bundle_board_template_free", False) else None,
+            })
+        return summary
+
+    def get_combo_total_value(self, obj):
+        if not getattr(obj, "is_combo_pack", False):
+            return "0.00"
+        return f"{self._get_combo_pricing_cached(obj)['total_value']:.2f}"
+
+    def get_combo_savings_amount(self, obj):
+        if not getattr(obj, "is_combo_pack", False):
+            return "0.00"
+        return f"{self._get_combo_pricing_cached(obj)['savings_vs_total']:.2f}"
+
+    def get_combo_proration_discount(self, obj):
+        if not getattr(obj, "is_combo_pack", False):
+            return "0.00"
+        return f"{self._get_combo_pricing_cached(obj)['proration_discount']:.2f}"
+
+    def get_combo_owned_count(self, obj):
+        if not getattr(obj, "is_combo_pack", False):
+            return 0
+        return len(self._get_combo_pricing_cached(obj)["owned_ids"])
 
     def get_user_owns_base(self, obj):
         request = self.context.get("request")
@@ -509,6 +613,8 @@ class AssetListSerializer(serializers.ModelSerializer):
             return True
         from .special_access import user_has_special_access
         if user_has_special_access(user, obj):
+            return True
+        if user_has_combo_pack_access(user, obj):
             return True
         return Order.objects.filter(
             user=user,
@@ -615,6 +721,8 @@ class AssetListSerializer(serializers.ModelSerializer):
         user = getattr(request, "user", None) if request else None
         if not user or not user.is_authenticated:
             return False
+        if user_has_combo_pack_access(user, obj):
+            return True
         return Order.objects.filter(
             user=user,
             asset=obj,
@@ -683,7 +791,7 @@ def can_user_download_asset(request, asset):
         status__in=[Order.Status.PAID, Order.Status.APPROVED],
     ).exclude(status=Order.Status.BLOCKED).exists()
 
-    if not has_paid_order:
+    if not has_paid_order and not user_has_combo_pack_access(user, asset):
         return False
 
     if asset.is_upcoming:
@@ -753,55 +861,78 @@ class AssetWriteSerializer(serializers.ModelSerializer):
         queryset=Asset.objects.all(),
         required=False,
     )
+    combo_items = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=Asset.objects.all(),
+        required=False,
+    )
+    combo_board_templates = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=BoardTemplate.objects.all(),
+        required=False,
+    )
 
     class Meta:
         model = Asset
         fields = "__all__"
 
-    def to_internal_value(self, data):
-        if hasattr(data, "getlist"):
-            raw_list = data.getlist("early_access_required_assets")
-            cleaned = []
-            for item in raw_list:
-                if isinstance(item, str):
-                    val_str = item.strip()
-                    if val_str.startswith("[") and val_str.endswith("]"):
-                        import json
-                        try:
-                            parsed = json.loads(val_str)
-                            if isinstance(parsed, list):
-                                for x in parsed:
-                                    if isinstance(x, (int, str)) and str(x).strip().isdigit():
-                                        cleaned.append(str(x).strip())
-                                continue
-                        except Exception:
-                            pass
-                    if "," in val_str:
-                        cleaned.extend([p.strip().strip("[]'\"") for p in val_str.split(",") if p.strip().strip("[]'\"").isdigit()])
-                    elif val_str.strip("[]'\"").isdigit():
-                        cleaned.append(val_str.strip("[]'\""))
-                elif isinstance(item, int):
-                    cleaned.append(str(item))
-            if cleaned or "early_access_required_assets" in data:
-                data = data.copy()
-                data.setlist("early_access_required_assets", cleaned)
-        elif isinstance(data, dict) and "early_access_required_assets" in data:
-            val = data["early_access_required_assets"]
-            if isinstance(val, str):
-                data = data.copy()
-                val_str = val.strip()
+    @staticmethod
+    def _parse_m2m_values(raw_items, numeric_only=True):
+        import json
+        cleaned = []
+        for item in raw_items:
+            if isinstance(item, str):
+                val_str = item.strip()
                 if val_str.startswith("[") and val_str.endswith("]"):
-                    import json
                     try:
                         parsed = json.loads(val_str)
                         if isinstance(parsed, list):
-                            data["early_access_required_assets"] = [int(p) for p in parsed if str(p).strip().isdigit()]
-                        else:
-                            data["early_access_required_assets"] = []
+                            for x in parsed:
+                                sx = str(x).strip()
+                                if sx and (not numeric_only or sx.isdigit()):
+                                    cleaned.append(sx)
+                            continue
                     except Exception:
-                        data["early_access_required_assets"] = []
+                        pass
+                if "," in val_str:
+                    for p in val_str.split(","):
+                        sp = p.strip().strip("[]'\"")
+                        if sp and (not numeric_only or sp.isdigit()):
+                            cleaned.append(sp)
                 else:
-                    data["early_access_required_assets"] = [int(p.strip()) for p in val_str.split(",") if p.strip().isdigit()]
+                    sp = val_str.strip("[]'\"")
+                    if sp and (not numeric_only or sp.isdigit()):
+                        cleaned.append(sp)
+            elif isinstance(item, int):
+                cleaned.append(str(item))
+        return cleaned
+
+    def to_internal_value(self, data):
+        m2m_fields = (
+            ("early_access_required_assets", True),
+            ("combo_items", True),
+            ("combo_board_templates", False),
+        )
+        if hasattr(data, "getlist"):
+            copied = None
+            for field_name, numeric_only in m2m_fields:
+                if field_name in data:
+                    cleaned = self._parse_m2m_values(data.getlist(field_name), numeric_only=numeric_only)
+                    if copied is None:
+                        copied = data.copy()
+                    copied.setlist(field_name, cleaned)
+            if copied is not None:
+                data = copied
+        elif isinstance(data, dict):
+            copied = None
+            for field_name, numeric_only in m2m_fields:
+                if field_name in data and isinstance(data[field_name], str):
+                    cleaned = self._parse_m2m_values([data[field_name]], numeric_only=numeric_only)
+                    if copied is None:
+                        copied = data.copy()
+                    copied[field_name] = [int(x) for x in cleaned] if numeric_only else cleaned
+            if copied is not None:
+                data = copied
 
         # Convert empty strings for datetime fields to None
         for dt_field in (

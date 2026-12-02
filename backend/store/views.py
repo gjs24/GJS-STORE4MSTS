@@ -27,6 +27,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework import generics, permissions, serializers, status, viewsets
+from .combo_packs import calculate_combo_pack_pricing, grant_combo_pack_unlocks
 from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
@@ -335,6 +336,7 @@ def grant_board_unlock_if_applicable(order):
     if order.asset and order.asset.board_template and getattr(order.asset, "bundle_board_template_free", False):
         UserBoardUnlock.objects.get_or_create(user=order.user, template=order.asset.board_template, defaults={"order": order})
     grant_addon_unlock_if_applicable(order)
+    grant_combo_pack_unlocks(order)
 
 
 def sync_cashfree_order(order):
@@ -1966,6 +1968,8 @@ class OrderCreateView(generics.CreateAPIView):
                 )
 
         target_amount = ea_status["effective_price"]
+        if getattr(asset, "is_combo_pack", False):
+            target_amount = calculate_combo_pack_pricing(asset, target_amount, request.user)["effective_price"]
         if is_bundle:
             active_addons = asset.addons.filter(is_active=True)
             if active_addons.exists():
@@ -2037,6 +2041,8 @@ class OrderCreateView(generics.CreateAPIView):
         is_bundle = bool(self.request.data.get("is_bundle"))
         ea_status = get_cached_early_access_status(asset, self.request)
         final_amount = ea_status["effective_price"]
+        if getattr(asset, "is_combo_pack", False):
+            final_amount = calculate_combo_pack_pricing(asset, final_amount, self.request.user)["effective_price"]
         if is_bundle:
             active_addons = asset.addons.filter(is_active=True)
             if active_addons.exists():
@@ -3185,6 +3191,13 @@ class AdminActivityLogView(generics.ListAPIView):
 
 
 def create_download_response(request, asset):
+    if getattr(asset, "is_combo_pack", False) and not (
+        asset.download_file or asset.external_download_url or asset.private_download_key or asset.google_drive_file_id
+    ):
+        return Response(
+            {"detail": "This Combo Pack unlocks each included product individually. Please download each item from the pack list or your Dashboard."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
     is_staff = bool(request.user.is_staff or getattr(request.user, "is_superuser", False))
     if asset.distribution_stopped and asset.distribution_stop_downloads and not is_staff:
         return Response(
