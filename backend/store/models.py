@@ -39,16 +39,16 @@ class Asset(models.Model):
     title = models.CharField(max_length=180)
     slug = models.SlugField(max_length=200, unique=True, blank=True)
     category = models.ForeignKey(Category, related_name="assets", on_delete=models.PROTECT)
-    description = models.TextField()
-    short_description = models.CharField(max_length=260)
+    description = models.TextField(blank=True, default="")
+    short_description = models.CharField(max_length=260, blank=True, default="")
     simulator_type = models.CharField(max_length=20, choices=SimulatorType.choices, default=SimulatorType.BOTH)
-    version = models.CharField(max_length=40, default="1.0.0")
-    file_size = models.CharField(max_length=40)
+    version = models.CharField(max_length=40, default="1.0.0", blank=True)
+    file_size = models.CharField(max_length=40, blank=True, default="")
     original_price = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"))
     price = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"))
     deal_is_open = models.BooleanField(default=False)
-    deal_title = models.CharField(max_length=120, default="Launch Offer")
-    deal_badge = models.CharField(max_length=60, default="Limited Time")
+    deal_title = models.CharField(max_length=120, default="Launch Offer", blank=True)
+    deal_badge = models.CharField(max_length=60, default="Limited Time", blank=True)
     deal_status_text = models.CharField(max_length=160, blank=True)
     deal_starts_at = models.DateTimeField(blank=True, null=True)
     deal_ends_at = models.DateTimeField(blank=True, null=True)
@@ -58,9 +58,9 @@ class Asset(models.Model):
     is_upcoming = models.BooleanField(default=False)
     coming_soon_banner_title = models.CharField(max_length=180, blank=True)
     coming_soon_message = models.TextField(blank=True)
-    coming_soon_button_text = models.CharField(max_length=60, default="Notify Me")
-    coming_soon_badge = models.CharField(max_length=40, default="COMING SOON")
-    coming_soon_status_text = models.CharField(max_length=120, default="Release Date: To Be Announced")
+    coming_soon_button_text = models.CharField(max_length=60, default="Notify Me", blank=True)
+    coming_soon_badge = models.CharField(max_length=40, default="COMING SOON", blank=True)
+    coming_soon_status_text = models.CharField(max_length=120, default="Release Date: To Be Announced", blank=True)
     release_date = models.DateTimeField(blank=True, null=True)
     early_access_enabled = models.BooleanField(default=False)
     early_access_starts_at = models.DateTimeField(blank=True, null=True)
@@ -307,6 +307,10 @@ class Asset(models.Model):
     def save(self, *args, **kwargs):
         if not self.slug:
             self.slug = slugify(self.title)
+        if not (self.file_size or "").strip():
+            self.file_size = "Included Individually" if self.is_combo_pack else "Digital Download"
+        if not (self.version or "").strip():
+            self.version = "1.0.0"
         self.is_free = (self.price or Decimal("0.00")) <= Decimal("0.00")
         if self.has_paid_update:
             if not self.update_released_at:

@@ -167,8 +167,8 @@ export default function CreateAssetPage() {
         setThumbnailInfo("");
       }
 
-      if (!title || !formData.get("short_description") || !formData.get("description") || !category) {
-        setMessage("Please fill title, category, short description, and description.");
+      if (!title || !category) {
+        setMessage("Please fill product title and category.");
         return;
       }
 
@@ -184,7 +184,13 @@ export default function CreateAssetPage() {
   return (
     <AdminLayout title="Add New Asset">
       <AdminLoginNote />
-      <form action={createAsset} className="grid gap-4 rounded border border-white/10 bg-white/[0.03] p-5 md:grid-cols-2">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          createAsset(new FormData(e.currentTarget));
+        }}
+        className="grid gap-4 rounded border border-white/10 bg-white/[0.03] p-5 md:grid-cols-2"
+      >
         <label className="block">
           <span className="text-sm text-slate-300">Product title</span>
           <input name="title" required placeholder="GJS WAP-7 Locomotive Pack" className="mt-2 w-full rounded border border-white/10 bg-black/40 px-3 py-3" />
@@ -250,11 +256,11 @@ export default function CreateAssetPage() {
         </label>
         <label className="block md:col-span-2">
           <span className="text-sm font-semibold text-slate-200">Short description (for product cards & sidebar)</span>
-          <input name="short_description" required placeholder="One-line product summary for listing cards" className="mt-2 w-full rounded border border-white/10 bg-black/40 px-3 py-3" />
+          <input name="short_description" placeholder="One-line product summary for listing cards" className="mt-2 w-full rounded border border-white/10 bg-black/40 px-3 py-3" />
         </label>
         <label className="block md:col-span-2">
           <span className="text-sm font-semibold text-slate-200">Full description (Markdown supported: # Headings, * Lists, **Bold**)</span>
-          <textarea name="description" required rows={10} placeholder="# 🚆 Product Title&#10;&#10;### ✨ Key Features&#10;* Feature 1&#10;* Feature 2" className="mt-2 w-full rounded border border-white/10 bg-black/40 px-3 py-3 font-mono text-sm leading-relaxed" />
+          <textarea name="description" rows={10} placeholder="# 🚆 Product Title&#10;&#10;### ✨ Key Features&#10;* Feature 1&#10;* Feature 2" className="mt-2 w-full rounded border border-white/10 bg-black/40 px-3 py-3 font-mono text-sm leading-relaxed" />
         </label>
         <label className="block">
           <span className="text-sm text-slate-300">Preview video URL</span>

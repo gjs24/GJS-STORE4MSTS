@@ -248,7 +248,13 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
   return (
     <AdminLayout title={`Edit: ${asset.title}`}>
       <AdminLoginNote />
-      <form action={updateAsset} className="grid gap-4 rounded border border-white/10 bg-white/[0.03] p-5 md:grid-cols-2">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          updateAsset(new FormData(e.currentTarget));
+        }}
+        className="grid gap-4 rounded border border-white/10 bg-white/[0.03] p-5 md:grid-cols-2"
+      >
         <label className="block">
           <span className="text-sm text-slate-300">Product title</span>
           <input name="title" required defaultValue={asset.title} className="mt-2 w-full rounded border border-white/10 bg-black/40 px-3 py-3" />
