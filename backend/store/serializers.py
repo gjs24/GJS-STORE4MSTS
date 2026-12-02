@@ -366,11 +366,18 @@ class AssetListSerializer(serializers.ModelSerializer):
     user_requires_update = serializers.SerializerMethodField()
     combo_items = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
     combo_board_templates = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
+    combo_required_assets = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
+    combo_required_asset_titles = serializers.SerializerMethodField()
     combo_items_summary = serializers.SerializerMethodField()
     combo_total_value = serializers.SerializerMethodField()
     combo_savings_amount = serializers.SerializerMethodField()
     combo_proration_discount = serializers.SerializerMethodField()
     combo_owned_count = serializers.SerializerMethodField()
+    combo_sold_count = serializers.SerializerMethodField()
+    combo_slots_remaining = serializers.SerializerMethodField()
+    combo_user_qualifies_existing = serializers.SerializerMethodField()
+    combo_existing_user_price_applied = serializers.SerializerMethodField()
+    combo_buy_blocked_reason = serializers.SerializerMethodField()
 
     class Meta:
         model = Asset
@@ -460,6 +467,19 @@ class AssetListSerializer(serializers.ModelSerializer):
             "combo_auto_grant_future_items",
             "combo_prorate_owned",
             "combo_min_prorated_price",
+            "combo_max_buyers",
+            "combo_starts_at",
+            "combo_ends_at",
+            "combo_audience",
+            "combo_existing_rule",
+            "combo_required_assets",
+            "combo_required_asset_titles",
+            "combo_existing_user_price",
+            "combo_sold_count",
+            "combo_slots_remaining",
+            "combo_user_qualifies_existing",
+            "combo_existing_user_price_applied",
+            "combo_buy_blocked_reason",
             "combo_items_summary",
             "combo_total_value",
             "combo_savings_amount",
@@ -534,6 +554,11 @@ class AssetListSerializer(serializers.ModelSerializer):
             ret["combo_savings_amount"] = f"{combo_info['savings_vs_total']:.2f}"
             ret["combo_proration_discount"] = f"{combo_info['proration_discount']:.2f}"
             ret["combo_owned_count"] = len(combo_info["owned_ids"])
+            ret["combo_sold_count"] = combo_info["sold_count"]
+            ret["combo_slots_remaining"] = combo_info["slots_remaining"]
+            ret["combo_user_qualifies_existing"] = combo_info["user_qualifies_existing"]
+            ret["combo_existing_user_price_applied"] = combo_info["existing_user_price_applied"]
+            ret["combo_buy_blocked_reason"] = combo_info["buy_blocked_reason"]
 
         return ret
 
@@ -603,6 +628,36 @@ class AssetListSerializer(serializers.ModelSerializer):
         if not getattr(obj, "is_combo_pack", False):
             return 0
         return len(self._get_combo_pricing_cached(obj)["owned_ids"])
+
+    def get_combo_required_asset_titles(self, obj):
+        if not getattr(obj, "is_combo_pack", False):
+            return []
+        return [a.title for a in obj.combo_required_assets.all()]
+
+    def get_combo_sold_count(self, obj):
+        if not getattr(obj, "is_combo_pack", False):
+            return 0
+        return self._get_combo_pricing_cached(obj)["sold_count"]
+
+    def get_combo_slots_remaining(self, obj):
+        if not getattr(obj, "is_combo_pack", False):
+            return None
+        return self._get_combo_pricing_cached(obj)["slots_remaining"]
+
+    def get_combo_user_qualifies_existing(self, obj):
+        if not getattr(obj, "is_combo_pack", False):
+            return False
+        return self._get_combo_pricing_cached(obj)["user_qualifies_existing"]
+
+    def get_combo_existing_user_price_applied(self, obj):
+        if not getattr(obj, "is_combo_pack", False):
+            return False
+        return self._get_combo_pricing_cached(obj)["existing_user_price_applied"]
+
+    def get_combo_buy_blocked_reason(self, obj):
+        if not getattr(obj, "is_combo_pack", False):
+            return ""
+        return self._get_combo_pricing_cached(obj)["buy_blocked_reason"]
 
     def get_user_owns_base(self, obj):
         request = self.context.get("request")
@@ -866,6 +921,11 @@ class AssetWriteSerializer(serializers.ModelSerializer):
         queryset=Asset.objects.all(),
         required=False,
     )
+    combo_required_assets = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=Asset.objects.all(),
+        required=False,
+    )
     combo_board_templates = serializers.PrimaryKeyRelatedField(
         many=True,
         queryset=BoardTemplate.objects.all(),
@@ -911,6 +971,7 @@ class AssetWriteSerializer(serializers.ModelSerializer):
         m2m_fields = (
             ("early_access_required_assets", True),
             ("combo_items", True),
+            ("combo_required_assets", True),
             ("combo_board_templates", False),
         )
         if hasattr(data, "getlist"):
@@ -944,6 +1005,8 @@ class AssetWriteSerializer(serializers.ModelSerializer):
             "prebooking_starts_at",
             "prebooking_ends_at",
             "prebooking_download_unlock_at",
+            "combo_starts_at",
+            "combo_ends_at",
             "update_released_at",
         ):
             if dt_field in data:

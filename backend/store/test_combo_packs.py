@@ -140,3 +140,67 @@ class ComboPackTests(TestCase):
         # 1/3 of 600.00 = 200.00 discount -> 400.00
         self.assertEqual(res.data["combo_proration_discount"], "200.00")
         self.assertEqual(res.data["user_effective_price"], "400.00")
+
+    def test_combo_pack_limit_schedule_and_audience_controller(self):
+        new_user = User.objects.create_user(username="newbie", email="newbie@example.com", password="Password123!")
+
+        # Configure pass: max 1 buyer, existing_only, requires vb1, existing special price ₹250
+        self.pack.combo_max_buyers = 1
+        self.pack.combo_audience = "EXISTING_ONLY"
+        self.pack.combo_existing_rule = "SPECIFIC_ASSETS"
+        self.pack.combo_existing_user_price = Decimal("250.00")
+        self.pack.combo_starts_at = timezone.now() - timedelta(hours=1)
+        self.pack.combo_ends_at = timezone.now() + timedelta(hours=2)
+        self.pack.save()
+        self.pack.combo_required_assets.add(self.vb1)
+
+        # New user is blocked from buying EXISTING_ONLY pass
+        self.client.force_authenticate(user=new_user)
+        res_new = self.client.get(f"/api/assets/{self.pack.slug}/")
+        self.assertEqual(res_new.status_code, 200)
+        self.assertIn("Existing Customers Only", res_new.data["combo_buy_blocked_reason"])
+        order_new = self.client.post("/api/orders/create/", {"asset_id": self.pack.id}, format="json")
+        self.assertEqual(order_new.status_code, 400)
+
+        # Existing buyer who owns vb1 qualifies and sees ₹250.00 special price
+        Order.objects.create(
+            user=self.user,
+            asset=self.vb1,
+            amount=self.vb1.price,
+            status=Order.Status.PAID,
+            download_enabled=True,
+        )
+        self.client.force_authenticate(user=self.user)
+        res_existing = self.client.get(f"/api/assets/{self.pack.slug}/")
+        self.assertEqual(res_existing.data["combo_buy_blocked_reason"], "")
+        self.assertTrue(res_existing.data["combo_existing_user_price_applied"])
+        self.assertEqual(res_existing.data["user_effective_price"], "250.00")
+        self.assertEqual(res_existing.data["combo_slots_remaining"], 1)
+
+        # Once 1 buyer purchases, slots_remaining becomes 0 (Sold Out)
+        Order.objects.create(
+            user=self.user,
+            asset=self.pack,
+            amount=Decimal("250.00"),
+            status=Order.Status.PAID,
+            download_enabled=True,
+        )
+        other_existing = User.objects.create_user(username="other", email="other@example.com", password="Password123!")
+        Order.objects.create(
+            user=other_existing,
+            asset=self.vb1,
+            amount=self.vb1.price,
+            status=Order.Status.PAID,
+            download_enabled=True,
+        )
+        self.client.force_authenticate(user=other_existing)
+        res_sold_out = self.client.get(f"/api/assets/{self.pack.slug}/")
+        self.assertEqual(res_sold_out.data["combo_slots_remaining"], 0)
+        self.assertIn("sold out", res_sold_out.data["combo_buy_blocked_reason"].lower())
+
+        # Schedule ended check
+        self.pack.combo_max_buyers = 0
+        self.pack.combo_ends_at = timezone.now() - timedelta(minutes=1)
+        self.pack.save()
+        res_ended = self.client.get(f"/api/assets/{self.pack.slug}/")
+        self.assertIn("ended", res_ended.data["combo_buy_blocked_reason"].lower())

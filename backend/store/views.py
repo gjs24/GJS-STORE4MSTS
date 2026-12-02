@@ -1969,7 +1969,10 @@ class OrderCreateView(generics.CreateAPIView):
 
         target_amount = ea_status["effective_price"]
         if getattr(asset, "is_combo_pack", False):
-            target_amount = calculate_combo_pack_pricing(asset, target_amount, request.user)["effective_price"]
+            combo_info = calculate_combo_pack_pricing(asset, target_amount, request.user)
+            if not has_paid_existing and combo_info["buy_blocked_reason"]:
+                return Response({"detail": combo_info["buy_blocked_reason"]}, status=status.HTTP_400_BAD_REQUEST)
+            target_amount = combo_info["effective_price"]
         if is_bundle:
             active_addons = asset.addons.filter(is_active=True)
             if active_addons.exists():

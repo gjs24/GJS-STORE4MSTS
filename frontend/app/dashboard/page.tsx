@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Download, Heart, PackageCheck, TrainFront, User, type LucideIcon } from "lucide-react";
+import { ActivePassesBanner } from "@/components/active-passes-banner";
 import { PageShell } from "@/components/page-shell";
 import { ProfilePanel } from "@/components/profile-panel";
 
@@ -14,6 +15,7 @@ export default function DashboardPage() {
   return (
     <PageShell title="User Dashboard" eyebrow="Your simulator library">
       <ProfilePanel />
+      <ActivePassesBanner />
       <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
         {cards.map(([label, href, Icon, desc]) => (
           <Link key={href} href={href} className="rounded border border-white/10 bg-white/[0.03] p-5 hover:border-rail-red transition-all">

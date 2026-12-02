@@ -248,6 +248,55 @@ class Asset(models.Model):
         validators=[MinValueValidator(Decimal("0.00"))],
         help_text="Minimum payable price (INR) when smart proration is enabled.",
     )
+    combo_max_buyers = models.PositiveIntegerField(
+        default=0,
+        help_text="Maximum number of buyers allowed for this Pass/Combo (0 = unlimited).",
+    )
+    combo_starts_at = models.DateTimeField(
+        blank=True,
+        null=True,
+        help_text="Optional start date & time when this Pass/Combo opens for purchase.",
+    )
+    combo_ends_at = models.DateTimeField(
+        blank=True,
+        null=True,
+        help_text="Optional end date & time when this Pass/Combo closes.",
+    )
+    combo_audience = models.CharField(
+        max_length=20,
+        choices=[
+            ("ALL", "Everyone (New & Existing)"),
+            ("EXISTING_ONLY", "Existing Buyers Only"),
+            ("NEW_ONLY", "New Users Only"),
+        ],
+        default="ALL",
+        help_text="Control whether this Pass/Combo is open to everyone, existing buyers only, or new users only.",
+    )
+    combo_existing_rule = models.CharField(
+        max_length=25,
+        choices=[
+            ("ANY_PURCHASE", "Any Previous Store Purchase"),
+            ("ANY_PACK_ITEM", "Owns At Least 1 Pack Item"),
+            ("SPECIFIC_ASSETS", "Owns Specific Selected Products"),
+        ],
+        default="ANY_PACK_ITEM",
+        help_text="How existing buyers are verified for access or special pricing.",
+    )
+    combo_required_assets = models.ManyToManyField(
+        "self",
+        symmetrical=False,
+        blank=True,
+        related_name="required_for_packs",
+        help_text="Specific products required to qualify as an existing buyer when rule is SPECIFIC_ASSETS.",
+    )
+    combo_existing_user_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        blank=True,
+        null=True,
+        validators=[MinValueValidator(Decimal("0.00"))],
+        help_text="Optional special selling price (INR) for qualifying existing buyers while new users pay the standard price.",
+    )
     download_count = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

@@ -3,7 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { CheckCircle2, Clock, Download, Layers, Loader2, Sparkles, TrainFront } from "lucide-react";
+import { CheckCircle2, Clock, Download, Layers, Loader2, Lock, Sparkles, Ticket, TrainFront } from "lucide-react";
+import { CountdownTimer } from "@/components/countdown-timer";
 import { formatVersion, normalizeImageUrl, type Asset } from "@/lib/api";
 import { downloadAsset } from "@/lib/store-api";
 
@@ -20,6 +21,9 @@ export function ComboPackContents({ asset }: { asset: Asset }) {
   const savings = Number(asset.combo_savings_amount || 0);
   const prorationDiscount = Number(asset.combo_proration_discount || 0);
   const userOwnsPack = Boolean(asset.user_owns_base || asset.can_download);
+  const maxBuyers = Number(asset.combo_max_buyers || 0);
+  const slotsRemaining = asset.combo_slots_remaining;
+  const isSoldOut = maxBuyers > 0 && slotsRemaining === 0;
 
   async function handleDownloadItem(itemId: number, title: string) {
     setBusyId(itemId);
@@ -55,12 +59,24 @@ export function ComboPackContents({ asset }: { asset: Asset }) {
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/40 bg-indigo-500/20 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-indigo-200">
               <Layers size={12} />
               {asset.combo_pass_type === "PASS" ? "Season / VIP Pass" : "Combo Pack"}
             </span>
             <span className="text-xs font-semibold text-slate-300">{items.length} Products Included</span>
+            {maxBuyers > 0 && slotsRemaining !== null && slotsRemaining !== undefined && (
+              <span
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                  isSoldOut
+                    ? "border-rose-400/40 bg-rose-500/20 text-rose-200"
+                    : "border-amber-400/40 bg-amber-500/20 text-amber-200"
+                }`}
+              >
+                <Ticket size={11} />
+                {isSoldOut ? "Sold Out" : `${slotsRemaining} / ${maxBuyers} Passes Left`}
+              </span>
+            )}
           </div>
           <h2 className="mt-1.5 text-lg font-extrabold text-white">
             {userOwnsPack ? "Your Unlocked Pack Library" : "What's Included in This Pack"}
@@ -77,6 +93,35 @@ export function ComboPackContents({ asset }: { asset: Asset }) {
           </div>
         )}
       </div>
+
+      {(asset.combo_starts_at || asset.combo_ends_at) && !userOwnsPack && (
+        <CountdownTimer
+          startDate={asset.combo_starts_at}
+          endDate={asset.combo_ends_at}
+          startLabel="Pass Sale Opens In"
+          endLabel="Limited Pass Ends In"
+          completedLabel="Pass Sale Ended"
+          theme="amber"
+          icon="timer"
+        />
+      )}
+
+      {asset.combo_existing_user_price_applied && !userOwnsPack && (
+        <div className="flex items-center gap-2 rounded-lg border border-purple-500/35 bg-purple-950/35 px-3.5 py-2.5 text-xs text-purple-200">
+          <Sparkles size={15} className="shrink-0 text-purple-400" />
+          <span>
+            <strong>Existing Customer Loyalty Price Unlocked:</strong> You pay{" "}
+            <strong>₹{asset.user_effective_price}</strong> instead of the regular ₹{asset.price} new-user price!
+          </span>
+        </div>
+      )}
+
+      {asset.combo_buy_blocked_reason && !userOwnsPack && (
+        <div className="flex items-start gap-2 rounded-lg border border-rose-500/35 bg-rose-950/35 px-3.5 py-2.5 text-xs text-rose-200">
+          <Lock size={15} className="mt-0.5 shrink-0 text-rose-400" />
+          <span>{asset.combo_buy_blocked_reason}</span>
+        </div>
+      )}
 
       {prorationDiscount > 0 && !userOwnsPack && (
         <div className="flex items-center gap-2 rounded-lg border border-emerald-500/35 bg-emerald-950/35 px-3.5 py-2.5 text-xs text-emerald-200">

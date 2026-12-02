@@ -99,6 +99,11 @@ export function AssetCard({
               <span>{asset.combo_pass_type === "PASS" ? "🎫" : "🎁"}</span>
               {asset.combo_pass_type === "PASS" ? "Season Pass" : "Combo Pack"}
               {asset.combo_items_summary?.length ? ` · ${asset.combo_items_summary.length} Items` : ""}
+              {asset.combo_max_buyers && asset.combo_slots_remaining !== null && asset.combo_slots_remaining !== undefined
+                ? asset.combo_slots_remaining === 0
+                  ? " · SOLD OUT"
+                  : ` · ${asset.combo_slots_remaining} Left`
+                : ""}
             </span>
           ) : asset.prebooking_enabled && asset.is_upcoming ? (
             <span className="absolute bottom-2.5 left-3 rounded-md bg-gradient-to-r from-cyan-600 to-blue-600 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white shadow-md flex items-center gap-1">

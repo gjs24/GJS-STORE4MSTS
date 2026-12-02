@@ -566,6 +566,15 @@ export function AssetActions({ asset }: { asset: Asset }) {
     if (isPurchaseBlockedByDistribution) {
       return activeAsset.distribution_stopped_reason || "Distribution Stopped";
     }
+    if (activeAsset.is_combo_pack && !activeAsset.can_download && activeAsset.combo_buy_blocked_reason) {
+      if (activeAsset.combo_max_buyers && activeAsset.combo_slots_remaining === 0) {
+        return "Pass Sold Out";
+      }
+      if (activeAsset.combo_audience === "EXISTING_ONLY" && !activeAsset.combo_user_qualifies_existing) {
+        return "🔒 Existing Customers Only";
+      }
+      return "Pass Unavailable";
+    }
     if (requiresUpdate) {
       return `Pay ₹${activeAsset.update_price || "0"} to Unlock Update (${formatVersion(activeAsset.paid_update_version || activeAsset.version)})`;
     }
@@ -895,7 +904,12 @@ export function AssetActions({ asset }: { asset: Asset }) {
       <div className="flex flex-wrap gap-3">
         <button
           onClick={handlePrimaryAction}
-          disabled={busy || isPrebookingSoldOut || isPurchaseBlockedByDistribution}
+          disabled={
+            busy ||
+            isPrebookingSoldOut ||
+            isPurchaseBlockedByDistribution ||
+            Boolean(activeAsset.is_combo_pack && !activeAsset.can_download && activeAsset.combo_buy_blocked_reason)
+          }
           className={`rounded px-5 py-3 font-semibold text-white transition disabled:opacity-60 ${
             isPurchaseBlockedByDistribution
               ? "cursor-not-allowed border border-rose-500/40 bg-rose-950/60 text-rose-200"

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Layers, PackageCheck, Search, Sparkles } from "lucide-react";
+import { formatDateTimeLocal, toIsoDateTimeOrEmpty } from "@/lib/admin-api";
 import type { Asset } from "@/lib/api";
 
 export type ComboPackConfig = {
@@ -14,6 +15,13 @@ export type ComboPackConfig = {
   combo_auto_grant_future_items: boolean;
   combo_prorate_owned: boolean;
   combo_min_prorated_price: string;
+  combo_max_buyers: number;
+  combo_starts_at: string;
+  combo_ends_at: string;
+  combo_audience: "ALL" | "EXISTING_ONLY" | "NEW_ONLY";
+  combo_existing_rule: "ANY_PURCHASE" | "ANY_PACK_ITEM" | "SPECIFIC_ASSETS";
+  combo_required_assets: number[];
+  combo_existing_user_price: string;
 };
 
 export const DEFAULT_COMBO_PACK_CONFIG: ComboPackConfig = {
@@ -26,7 +34,38 @@ export const DEFAULT_COMBO_PACK_CONFIG: ComboPackConfig = {
   combo_auto_grant_future_items: true,
   combo_prorate_owned: false,
   combo_min_prorated_price: "0.00",
+  combo_max_buyers: 0,
+  combo_starts_at: "",
+  combo_ends_at: "",
+  combo_audience: "ALL",
+  combo_existing_rule: "ANY_PACK_ITEM",
+  combo_required_assets: [],
+  combo_existing_user_price: "",
 };
+
+export function comboConfigFromAsset(data: Asset): ComboPackConfig {
+  return {
+    is_combo_pack: Boolean(data.is_combo_pack),
+    combo_pass_type: (data.combo_pass_type as "COMBO" | "PASS") || "COMBO",
+    combo_items: Array.isArray(data.combo_items) ? data.combo_items : [],
+    combo_board_templates: Array.isArray(data.combo_board_templates) ? data.combo_board_templates : [],
+    combo_include_addons: data.combo_include_addons !== false,
+    combo_include_board_templates: data.combo_include_board_templates !== false,
+    combo_auto_grant_future_items: data.combo_auto_grant_future_items !== false,
+    combo_prorate_owned: Boolean(data.combo_prorate_owned),
+    combo_min_prorated_price: data.combo_min_prorated_price ? String(data.combo_min_prorated_price) : "0.00",
+    combo_max_buyers: Number(data.combo_max_buyers || 0),
+    combo_starts_at: data.combo_starts_at ? formatDateTimeLocal(data.combo_starts_at) : "",
+    combo_ends_at: data.combo_ends_at ? formatDateTimeLocal(data.combo_ends_at) : "",
+    combo_audience: data.combo_audience || "ALL",
+    combo_existing_rule: data.combo_existing_rule || "ANY_PACK_ITEM",
+    combo_required_assets: Array.isArray(data.combo_required_assets) ? data.combo_required_assets : [],
+    combo_existing_user_price:
+      data.combo_existing_user_price !== null && data.combo_existing_user_price !== undefined
+        ? String(data.combo_existing_user_price)
+        : "",
+  };
+}
 
 export function appendComboPackFormData(formData: FormData, config: ComboPackConfig) {
   formData.set("is_combo_pack", String(config.is_combo_pack));
@@ -36,12 +75,28 @@ export function appendComboPackFormData(formData: FormData, config: ComboPackCon
   formData.set("combo_auto_grant_future_items", String(config.combo_auto_grant_future_items));
   formData.set("combo_prorate_owned", String(config.combo_prorate_owned));
   formData.set("combo_min_prorated_price", config.combo_min_prorated_price.trim() || "0.00");
+  formData.set("combo_max_buyers", String(Math.max(0, Number(config.combo_max_buyers) || 0)));
+  formData.set("combo_starts_at", config.combo_starts_at ? toIsoDateTimeOrEmpty(config.combo_starts_at) : "");
+  formData.set("combo_ends_at", config.combo_ends_at ? toIsoDateTimeOrEmpty(config.combo_ends_at) : "");
+  formData.set("combo_audience", config.combo_audience);
+  formData.set("combo_existing_rule", config.combo_existing_rule);
+  formData.set(
+    "combo_existing_user_price",
+    config.combo_existing_user_price.trim() !== "" ? config.combo_existing_user_price.trim() : ""
+  );
 
   formData.delete("combo_items");
   if (config.is_combo_pack && config.combo_items.length > 0) {
     config.combo_items.forEach((id) => formData.append("combo_items", String(id)));
   } else {
     formData.set("combo_items", "[]");
+  }
+
+  formData.delete("combo_required_assets");
+  if (config.is_combo_pack && config.combo_existing_rule === "SPECIFIC_ASSETS" && config.combo_required_assets.length > 0) {
+    config.combo_required_assets.forEach((id) => formData.append("combo_required_assets", String(id)));
+  } else {
+    formData.set("combo_required_assets", "[]");
   }
 
   formData.delete("combo_board_templates");
@@ -122,6 +177,16 @@ export function ComboPackBuilder({
     });
   };
 
+  const toggleRequiredAsset = (id: number) => {
+    const exists = config.combo_required_assets.includes(id);
+    onChange({
+      ...config,
+      combo_required_assets: exists
+        ? config.combo_required_assets.filter((x) => x !== id)
+        : [...config.combo_required_assets, id],
+    });
+  };
+
   return (
     <div className="md:col-span-2 rounded-xl border border-indigo-500/35 bg-gradient-to-br from-indigo-950/35 via-slate-900/60 to-black/50 p-5 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -196,6 +261,141 @@ export function ComboPackBuilder({
                 className="mt-1.5 w-full rounded border border-white/10 bg-black/50 px-3 py-2.5 text-sm text-white disabled:opacity-50"
               />
             </label>
+          </div>
+
+          {/* Schedule & Buyer Limit */}
+          <div className="rounded-lg border border-amber-500/25 bg-amber-950/15 p-4 space-y-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-amber-300">
+              ⏱️ Pass Schedule &amp; Buyer Purchase Limit
+            </p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="block">
+                <span className="text-xs text-slate-300">Max Buyers Limit (0 = Unlimited)</span>
+                <input
+                  type="number"
+                  min="0"
+                  value={config.combo_max_buyers || ""}
+                  placeholder="0 (Unlimited)"
+                  onChange={(e) =>
+                    onChange({ ...config, combo_max_buyers: Math.max(0, Number(e.target.value) || 0) })
+                  }
+                  className="mt-1 w-full rounded border border-white/10 bg-black/50 px-3 py-2 text-sm text-white"
+                />
+              </label>
+              <label className="block">
+                <span className="text-xs text-slate-300">Pass Opens At (Start Timer)</span>
+                <input
+                  type="datetime-local"
+                  value={config.combo_starts_at}
+                  onChange={(e) => onChange({ ...config, combo_starts_at: e.target.value })}
+                  className="mt-1 w-full rounded border border-white/10 bg-black/50 px-3 py-2 text-sm text-white"
+                />
+              </label>
+              <label className="block">
+                <span className="text-xs text-slate-300">Pass Ends At (Expiry Timer)</span>
+                <input
+                  type="datetime-local"
+                  value={config.combo_ends_at}
+                  onChange={(e) => onChange({ ...config, combo_ends_at: e.target.value })}
+                  className="mt-1 w-full rounded border border-white/10 bg-black/50 px-3 py-2 text-sm text-white"
+                />
+              </label>
+            </div>
+          </div>
+
+          {/* New Users vs. Existing Buyers Controller */}
+          <div className="rounded-lg border border-purple-500/30 bg-purple-950/20 p-4 space-y-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-purple-300">
+              👥 New Users vs. Existing Buyers Controller
+            </p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="block">
+                <span className="text-xs text-slate-300">Who Can Buy This Pass?</span>
+                <select
+                  value={config.combo_audience}
+                  onChange={(e) =>
+                    onChange({
+                      ...config,
+                      combo_audience: e.target.value as "ALL" | "EXISTING_ONLY" | "NEW_ONLY",
+                    })
+                  }
+                  className="mt-1 w-full rounded border border-white/10 bg-black/50 px-3 py-2 text-sm text-white"
+                >
+                  <option value="ALL">Everyone (New &amp; Existing Users)</option>
+                  <option value="EXISTING_ONLY">Existing Buyers Only (New Users Blocked)</option>
+                  <option value="NEW_ONLY">New Users Only (First-Time Buyers)</option>
+                </select>
+              </label>
+
+              <label className="block">
+                <span className="text-xs text-slate-300">Existing Buyer Qualification Rule</span>
+                <select
+                  value={config.combo_existing_rule}
+                  onChange={(e) =>
+                    onChange({
+                      ...config,
+                      combo_existing_rule: e.target.value as
+                        | "ANY_PURCHASE"
+                        | "ANY_PACK_ITEM"
+                        | "SPECIFIC_ASSETS",
+                    })
+                  }
+                  className="mt-1 w-full rounded border border-white/10 bg-black/50 px-3 py-2 text-sm text-white"
+                >
+                  <option value="ANY_PACK_ITEM">Owns At Least 1 Item in This Pack</option>
+                  <option value="ANY_PURCHASE">Owns Any Previous Store Product</option>
+                  <option value="SPECIFIC_ASSETS">Owns Specific Selected Products</option>
+                </select>
+              </label>
+
+              <label className="block">
+                <span className="text-xs text-slate-300">
+                  Existing Buyer Special Price in ₹ (Optional)
+                </span>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={config.combo_existing_user_price}
+                  placeholder="Leave empty for standard price"
+                  onChange={(e) =>
+                    onChange({ ...config, combo_existing_user_price: e.target.value })
+                  }
+                  className="mt-1 w-full rounded border border-purple-400/30 bg-black/50 px-3 py-2 text-sm text-purple-100"
+                />
+              </label>
+            </div>
+
+            {config.combo_existing_rule === "SPECIFIC_ASSETS" && (
+              <div className="space-y-1.5 pt-1">
+                <span className="text-[11px] font-semibold text-purple-200">
+                  Select Required Products to Qualify as Existing Buyer:
+                </span>
+                <div className="max-h-36 overflow-y-auto rounded border border-white/10 bg-black/40 p-2 grid gap-1.5 sm:grid-cols-2">
+                  {selectableAssets.map((item) => {
+                    const checked = config.combo_required_assets.includes(item.id);
+                    return (
+                      <label
+                        key={item.id}
+                        className={`flex items-center gap-2 rounded border px-2.5 py-1.5 text-xs cursor-pointer ${
+                          checked
+                            ? "border-purple-400/50 bg-purple-500/20 text-white"
+                            : "border-white/10 bg-black/30 text-slate-300"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleRequiredAsset(item.id)}
+                          className="h-3.5 w-3.5 accent-purple-500"
+                        />
+                        <span className="truncate">{item.title}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Product Picker */}

@@ -9,6 +9,7 @@ import {
   ComboPackBuilder,
   DEFAULT_COMBO_PACK_CONFIG,
   appendComboPackFormData,
+  comboConfigFromAsset,
   type ComboPackConfig,
 } from "@/components/admin/combo-pack-builder";
 import { adminGet, adminGetRequired, adminPatchForm, formatDateTimeLocal, toIsoDateTimeOrEmpty, type AdminNotifyRequest } from "@/lib/admin-api";
@@ -121,17 +122,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
           setFestivalPrice(
             data.festival_price !== null && data.festival_price !== undefined ? String(data.festival_price) : ""
           );
-          setComboConfig({
-            is_combo_pack: Boolean(data.is_combo_pack),
-            combo_pass_type: (data.combo_pass_type as "COMBO" | "PASS") || "COMBO",
-            combo_items: Array.isArray(data.combo_items) ? data.combo_items : [],
-            combo_board_templates: Array.isArray(data.combo_board_templates) ? data.combo_board_templates : [],
-            combo_include_addons: data.combo_include_addons !== false,
-            combo_include_board_templates: data.combo_include_board_templates !== false,
-            combo_auto_grant_future_items: data.combo_auto_grant_future_items !== false,
-            combo_prorate_owned: Boolean(data.combo_prorate_owned),
-            combo_min_prorated_price: data.combo_min_prorated_price ? String(data.combo_min_prorated_price) : "0.00",
-          });
+          setComboConfig(comboConfigFromAsset(data));
           setMessage("");
         })
         .catch((error) => {

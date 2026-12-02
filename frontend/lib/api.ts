@@ -146,6 +146,19 @@ export type Asset = {
   combo_auto_grant_future_items?: boolean;
   combo_prorate_owned?: boolean;
   combo_min_prorated_price?: string;
+  combo_max_buyers?: number;
+  combo_starts_at?: string | null;
+  combo_ends_at?: string | null;
+  combo_audience?: "ALL" | "EXISTING_ONLY" | "NEW_ONLY";
+  combo_existing_rule?: "ANY_PURCHASE" | "ANY_PACK_ITEM" | "SPECIFIC_ASSETS";
+  combo_required_assets?: number[];
+  combo_required_asset_titles?: string[];
+  combo_existing_user_price?: string | null;
+  combo_sold_count?: number;
+  combo_slots_remaining?: number | null;
+  combo_user_qualifies_existing?: boolean;
+  combo_existing_user_price_applied?: boolean;
+  combo_buy_blocked_reason?: string;
   combo_items_summary?: Array<{
     id: number;
     title: string;
