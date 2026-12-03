@@ -422,7 +422,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ sl
 
             return (
               <div
-                className={`mt-6 rounded-xl border p-5 shadow-lg ${
+                className={`viewer-dark-surface mt-6 rounded-xl border p-5 shadow-lg ${
                   asset.bundle_board_template_free
                     ? "border-emerald-500/50 bg-gradient-to-r from-emerald-950/40 via-slate-900/80 to-slate-900/90"
                     : "border-rail-amber/40 bg-gradient-to-r from-rail-amber/15 via-slate-900/70 to-slate-900/90"

@@ -228,7 +228,7 @@ export function ProductGallery({
       ) : (
       <>
       {/* Main Showcase Stage */}
-      <div className="group relative aspect-video max-h-[420px] w-full overflow-hidden rounded-xl border border-white/10 bg-black/90 shadow-xl transition-all duration-300">
+      <div className="viewer-dark-surface group relative aspect-video max-h-[420px] w-full overflow-hidden rounded-xl border border-white/10 bg-black/90 shadow-xl transition-all duration-300">
         {isVideo ? (
           <div className="relative h-full w-full bg-black">
             {isYouTube ? (
