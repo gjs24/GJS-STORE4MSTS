@@ -122,6 +122,29 @@ body {
   color: #0f172a;
 }
 
+/* Keep the 3D / 360° viewer stage uniformly dark and legible in both Dark and Light themes */
+:root[data-theme="light"] .viewer-dark-surface .text-white {
+  color: #ffffff !important;
+}
+:root[data-theme="light"] .viewer-dark-surface .text-slate-200 {
+  color: #e2e8f0 !important;
+}
+:root[data-theme="light"] .viewer-dark-surface .text-slate-300 {
+  color: #cbd5e1 !important;
+}
+:root[data-theme="light"] .viewer-dark-surface .text-slate-400 {
+  color: #94a3b8 !important;
+}
+:root[data-theme="light"] .viewer-dark-surface .border-white\/10 {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+:root[data-theme="light"] .viewer-dark-surface .border-white\/15 {
+  border-color: rgba(255, 255, 255, 0.15) !important;
+}
+:root[data-theme="light"] .viewer-dark-surface .bg-white\/5 {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
 .theme-toggle {
   transition: transform 180ms ease, border-color 180ms ease, background 180ms ease;
 }

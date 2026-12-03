@@ -197,7 +197,7 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
   return (
     <div
       ref={viewerContainerRef}
-      className={`relative flex w-full flex-col overflow-hidden bg-gradient-to-b from-slate-900 via-[#0d1726] to-black ${
+      className={`viewer-dark-surface relative flex w-full flex-col overflow-hidden bg-gradient-to-b from-slate-900 via-[#0d1726] to-black ${
         isFullscreen
           ? "h-screen w-screen rounded-none border-0"
           : `rounded-xl border border-cyan-500/30 ${compact ? "h-[320px]" : "h-full min-h-[340px]"}`
