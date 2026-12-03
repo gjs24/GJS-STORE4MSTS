@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Box, ZoomIn, ZoomOut } from "lucide-react";
+import { Box, Maximize2, Minimize2, ZoomIn, ZoomOut } from "lucide-react";
 import { normalizeImageUrl, type Preview3DVariant } from "@/lib/api";
 
 const MODEL_VIEWER_SCRIPT_SRC =
@@ -49,7 +49,9 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
   // Turntable & Panorama refs
   const [frameIndex, setFrameIndex] = useState(0);
   const [turntableZoom, setTurntableZoom] = useState(1);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const dragStartX = useRef<number | null>(null);
+  const viewerContainerRef = useRef<HTMLDivElement | null>(null);
   const turntableContainerRef = useRef<HTMLDivElement | null>(null);
   const panoContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -136,6 +138,27 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
     };
   }, [isPanorama, pannellumReady, activeVariant?.id, activeVariant?.panorama_url]);
 
+  // Track native browser fullscreen state
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(document.fullscreenElement === viewerContainerRef.current);
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  const toggleFullscreen = async () => {
+    try {
+      if (document.fullscreenElement === viewerContainerRef.current) {
+        await document.exitFullscreen();
+      } else if (viewerContainerRef.current?.requestFullscreen) {
+        await viewerContainerRef.current.requestFullscreen();
+      }
+    } catch {
+      // ignore if fullscreen blocked by browser
+    }
+  };
+
   // Mouse-wheel zoom for 360° Turntable Exterior mode (prevent page scroll while zooming)
   useEffect(() => {
     const el = turntableContainerRef.current;
@@ -156,8 +179,11 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
 
   return (
     <div
-      className={`relative flex w-full flex-col overflow-hidden rounded-xl border border-cyan-500/30 bg-gradient-to-b from-slate-900 via-[#0d1726] to-black ${
-        compact ? "h-[320px]" : "h-full min-h-[340px]"
+      ref={viewerContainerRef}
+      className={`relative flex w-full flex-col overflow-hidden bg-gradient-to-b from-slate-900 via-[#0d1726] to-black ${
+        isFullscreen
+          ? "h-screen w-screen rounded-none border-0"
+          : `rounded-xl border border-cyan-500/30 ${compact ? "h-[320px]" : "h-full min-h-[340px]"}`
       }`}
     >
       {/* Top Variant Selector & Controls */}
@@ -221,6 +247,14 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
               <span>{isInteriorView ? "🚆 Exterior" : "💺 Go Inside"}</span>
             </button>
           )}
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            className="inline-flex items-center gap-1 rounded border border-white/15 bg-white/5 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:bg-white/15 hover:text-white transition"
+            title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+          >
+            {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+          </button>
         </div>
       </div>
 
