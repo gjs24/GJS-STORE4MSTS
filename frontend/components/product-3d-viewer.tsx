@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Box, Moon, RotateCw, Sun, ZoomIn, ZoomOut } from "lucide-react";
+import { Box, ZoomIn, ZoomOut } from "lucide-react";
 import { normalizeImageUrl, type Preview3DVariant } from "@/lib/api";
 
 const MODEL_VIEWER_SCRIPT_SRC =
@@ -39,8 +39,6 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
   );
 
   const [activeId, setActiveId] = useState(validVariants[0]?.id || "");
-  const [autoRotate, setAutoRotate] = useState(true);
-  const [nightMode, setNightMode] = useState(false);
   const [cameraOrbit, setCameraOrbit] = useState(validVariants[0]?.camera_orbit || "42deg 74deg 105%");
   const [cameraTarget, setCameraTarget] = useState("auto");
   const [fieldOfView, setFieldOfView] = useState("38deg");
@@ -52,6 +50,7 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
   const [frameIndex, setFrameIndex] = useState(0);
   const [turntableZoom, setTurntableZoom] = useState(1);
   const dragStartX = useRef<number | null>(null);
+  const turntableContainerRef = useRef<HTMLDivElement | null>(null);
   const panoContainerRef = useRef<HTMLDivElement | null>(null);
 
   const activeVariant =
@@ -123,7 +122,7 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
       type: "equirectangular",
       panorama: panoUrl,
       autoLoad: true,
-      autoRotate: autoRotate ? -2 : 0,
+      autoRotate: 0,
       compass: false,
       showFullscreenCtrl: true,
       hfov: 95,
@@ -135,17 +134,20 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
         // ignore cleanup error
       }
     };
-  }, [isPanorama, pannellumReady, activeVariant?.id, activeVariant?.panorama_url, autoRotate]);
+  }, [isPanorama, pannellumReady, activeVariant?.id, activeVariant?.panorama_url]);
 
-  // Auto-spin for 360° Turntable mode
+  // Mouse-wheel zoom for 360° Turntable Exterior mode (prevent page scroll while zooming)
   useEffect(() => {
-    if (!isTurntable || !autoRotate || !activeVariant?.turntable_frames?.length) return;
-    const total = activeVariant.turntable_frames.length;
-    const timer = window.setInterval(() => {
-      setFrameIndex((prev) => (prev + 1) % total);
-    }, 180);
-    return () => window.clearInterval(timer);
-  }, [isTurntable, autoRotate, activeVariant]);
+    const el = turntableContainerRef.current;
+    if (!isTurntable || !el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const step = e.deltaY < 0 ? 0.15 : -0.15;
+      setTurntableZoom((z) => Math.min(3, Math.max(1, Number((z + step).toFixed(2)))));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [isTurntable]);
 
   if (!activeVariant) return null;
 
@@ -154,9 +156,9 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
 
   return (
     <div
-      className={`relative flex w-full flex-col overflow-hidden rounded-xl border border-cyan-500/30 ${
-        nightMode ? "bg-[#04070d]" : "bg-gradient-to-b from-slate-900 via-[#0d1726] to-black"
-      } ${compact ? "h-[320px]" : "h-full min-h-[340px]"}`}
+      className={`relative flex w-full flex-col overflow-hidden rounded-xl border border-cyan-500/30 bg-gradient-to-b from-slate-900 via-[#0d1726] to-black ${
+        compact ? "h-[320px]" : "h-full min-h-[340px]"
+      }`}
     >
       {/* Top Variant Selector & Controls */}
       <div className="z-10 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/75 px-3 py-2 backdrop-blur-md">
@@ -202,13 +204,11 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
                   setCameraTarget("auto");
                   setCameraOrbit(activeVariant.camera_orbit || "42deg 74deg 105%");
                   setFieldOfView("38deg");
-                  setAutoRotate(true);
                 } else {
                   setIsInteriorView(true);
                   setCameraTarget(activeVariant.interior_target || "0m 1.5m 0m");
                   setCameraOrbit("0deg 88deg 0.05m");
                   setFieldOfView("68deg");
-                  setAutoRotate(false);
                 }
               }}
               className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-bold border transition ${
@@ -221,32 +221,6 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
               <span>{isInteriorView ? "🚆 Exterior" : "💺 Go Inside"}</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setAutoRotate((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold border transition ${
-              autoRotate
-                ? "border-cyan-400/40 bg-cyan-500/20 text-cyan-200"
-                : "border-white/10 bg-white/5 text-slate-400 hover:text-white"
-            }`}
-            title="Toggle Auto-Rotate"
-          >
-            <RotateCw size={12} />
-            <span className="hidden sm:inline">Spin</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setNightMode((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold border transition ${
-              nightMode
-                ? "border-indigo-400/40 bg-indigo-500/20 text-indigo-200"
-                : "border-white/10 bg-white/5 text-amber-300 hover:text-white"
-            }`}
-            title="Toggle Day / Night Lighting"
-          >
-            {nightMode ? <Moon size={12} /> : <Sun size={12} />}
-            <span className="hidden sm:inline">{nightMode ? "Night" : "Day"}</span>
-          </button>
         </div>
       </div>
 
@@ -264,10 +238,10 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
           </div>
         ) : isTurntable ? (
           <div
+            ref={turntableContainerRef}
             className="relative h-full w-full cursor-grab active:cursor-grabbing select-none flex items-center justify-center overflow-hidden"
             onPointerDown={(e) => {
               dragStartX.current = e.clientX;
-              setAutoRotate(false);
             }}
             onPointerMove={(e) => {
               if (dragStartX.current === null || frames.length < 2) return;
@@ -307,7 +281,7 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
               </button>
               <button
                 type="button"
-                onClick={() => setTurntableZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))}
+                onClick={() => setTurntableZoom((z) => Math.min(3, Number((z + 0.25).toFixed(2))))}
                 className="p-1 text-slate-300 hover:text-white"
                 title="Zoom In"
               >
@@ -315,7 +289,7 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
               </button>
             </div>
             <div className="pointer-events-none absolute bottom-3 left-3 rounded bg-black/75 border border-white/10 px-2.5 py-1 text-[10px] text-slate-300">
-              Drag left/right to rotate 360° ({safeFrameIndex + 1}/{frames.length})
+              Drag to rotate • Scroll to zoom
             </div>
           </div>
         ) : scriptLoaded ? (
@@ -326,11 +300,8 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
             poster={normalizeImageUrl(activeVariant.poster_url) || undefined}
             alt={`${title} - ${activeVariant.label} 3D Preview`}
             camera-controls=""
-            auto-rotate={autoRotate ? "" : undefined}
-            auto-rotate-delay="500"
-            rotation-per-second="18deg"
-            shadow-intensity={nightMode ? "0.4" : "1.1"}
-            exposure={nightMode ? "0.55" : "1.05"}
+            shadow-intensity="1.1"
+            exposure="1.05"
             camera-orbit={cameraOrbit}
             camera-target={cameraTarget}
             field-of-view={fieldOfView}
@@ -362,7 +333,6 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
                 setCameraOrbit(preset.orbit);
                 setFieldOfView(preset.fov);
                 setIsInteriorView(preset.isInterior);
-                if (preset.isInterior) setAutoRotate(false);
                 setCameraTarget(
                   preset.target === "interior"
                     ? activeVariant.interior_target || "0m 1.5m 0m"
