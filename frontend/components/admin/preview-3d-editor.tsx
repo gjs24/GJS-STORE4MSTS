@@ -152,8 +152,8 @@ export function Preview3DEditor({
                           className="mt-1 w-full rounded border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
                         >
                           <option value="glb">3D .GLB Model (Full Free Rotate/Zoom)</option>
-                          <option value="panorama">360° Interior Panorama (100% Unstealable)</option>
-                          <option value="turntable">360° Turntable Images (100% Unstealable)</option>
+                          <option value="turntable">360° Turntable + Interior Panorama (100% Unstealable)</option>
+                          <option value="panorama">360° Interior Panorama Only (100% Unstealable)</option>
                         </select>
                       </label>
                     </div>
@@ -211,7 +211,7 @@ export function Preview3DEditor({
                         />
                         <label className="block">
                           <span className="text-xs text-slate-300">
-                            360° Frame Image URLs ({(variant.turntable_frames || []).length} frames, one URL per line)
+                            Exterior 360° Frame Image URLs ({(variant.turntable_frames || []).length} frames, one URL per line)
                           </span>
                           <textarea
                             rows={3}
@@ -226,6 +226,18 @@ export function Preview3DEditor({
                             }
                             placeholder={"https://.../0000.jpg\nhttps://.../0001.jpg"}
                             className="mt-1 w-full rounded border border-white/10 bg-black/50 px-3 py-2 font-mono text-xs text-white"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-xs text-slate-300">
+                            Interior 360° Panorama URL (Optional — adds 💺 Go Inside toggle to this same variant)
+                          </span>
+                          <input
+                            type="url"
+                            value={variant.panorama_url || ""}
+                            onChange={(e) => updateVariant(idx, { panorama_url: e.target.value })}
+                            placeholder="https://.../interior_360.jpg"
+                            className="mt-1 w-full rounded border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
                           />
                         </label>
                       </div>

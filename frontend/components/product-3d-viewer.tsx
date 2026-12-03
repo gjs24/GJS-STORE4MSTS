@@ -33,7 +33,8 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
     (v) =>
       v &&
       ((v.mode === "panorama" && v.panorama_url?.trim()) ||
-        (v.mode === "turntable" && Array.isArray(v.turntable_frames) && v.turntable_frames.length > 0) ||
+        (v.mode === "turntable" &&
+          ((Array.isArray(v.turntable_frames) && v.turntable_frames.length > 0) || v.panorama_url?.trim())) ||
         ((!v.mode || v.mode === "glb") && v.glb_url?.trim()))
   );
 
@@ -57,8 +58,15 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
     validVariants.find((v) => v.id === activeId) || validVariants[0];
 
   const mode = activeVariant?.mode || "glb";
-  const isTurntable = mode === "turntable";
-  const isPanorama = mode === "panorama";
+  const hasTurntable =
+    mode === "turntable" &&
+    Array.isArray(activeVariant?.turntable_frames) &&
+    activeVariant.turntable_frames.length > 0;
+  const hasPanorama = Boolean(activeVariant?.panorama_url?.trim());
+  const isPanorama =
+    mode === "panorama" || (mode === "turntable" && (isInteriorView || !hasTurntable) && hasPanorama);
+  const isTurntable = mode === "turntable" && !isPanorama;
+  const canToggleInterior = (!isTurntable && !isPanorama) || (hasTurntable && hasPanorama);
 
   // Dynamically load @google/model-viewer only when a .glb variant is displayed
   useEffect(() => {
@@ -164,8 +172,10 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
               onClick={() => {
                 setActiveId(variant.id);
                 setFrameIndex(0);
+                setIsInteriorView(false);
                 setCameraOrbit(variant.camera_orbit || "42deg 74deg 105%");
                 setCameraTarget("auto");
+                setFieldOfView("38deg");
               }}
               className={`rounded-md px-2 py-1 text-[11px] font-semibold transition ${
                 variant.id === activeVariant.id
@@ -179,10 +189,14 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
         </div>
 
         <div className="flex items-center gap-1.5">
-          {!isTurntable && !isPanorama && (
+          {canToggleInterior && (
             <button
               type="button"
               onClick={() => {
+                if (mode === "turntable") {
+                  setIsInteriorView((v) => !v);
+                  return;
+                }
                 if (isInteriorView) {
                   setIsInteriorView(false);
                   setCameraTarget("auto");
@@ -202,7 +216,7 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
                   ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
                   : "border-cyan-400/40 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25"
               }`}
-              title="Switch between Exterior and Inside Cabin 3D view"
+              title="Switch between Exterior and Inside Cabin view"
             >
               <span>{isInteriorView ? "🚆 Exterior" : "💺 Go Inside"}</span>
             </button>
