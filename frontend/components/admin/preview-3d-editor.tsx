@@ -361,8 +361,13 @@ function TurntableFrameGenerator({ onGenerate }: { onGenerate: (urls: string[]) 
   const [ext, setExt] = useState(".jpg");
 
   const handleGenerate = () => {
-    const cleanBase = baseUrl.trim().replace(/\/+$/, "");
+    let cleanBase = baseUrl.trim().replace(/\/+$/, "");
     if (!cleanBase) return;
+    const ghTreeMatch = cleanBase.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/tree\/([^/]+)(?:\/(.+))?$/i);
+    if (ghTreeMatch) {
+      const subPath = ghTreeMatch[4] ? `/${ghTreeMatch[4]}` : "";
+      cleanBase = `https://cdn.jsdelivr.net/gh/${ghTreeMatch[1]}/${ghTreeMatch[2]}@${ghTreeMatch[3]}${subPath}`;
+    }
     const lo = Math.max(0, Math.min(startFrame, endFrame));
     const hi = Math.min(lo + 120, Math.max(startFrame, endFrame));
     const cleanExt = ext.startsWith(".") ? ext : `.${ext}`;

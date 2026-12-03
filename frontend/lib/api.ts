@@ -17,6 +17,10 @@ export function normalizeImageUrl(url?: string | null): string {
   if (driveIdMatch?.[1]) {
     return `https://lh3.googleusercontent.com/d/${driveIdMatch[1]}`;
   }
+  const ghBlobMatch = trimmed.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+)$/i);
+  if (ghBlobMatch) {
+    return `https://cdn.jsdelivr.net/gh/${ghBlobMatch[1]}/${ghBlobMatch[2]}@${ghBlobMatch[3]}/${ghBlobMatch[4]}`;
+  }
   if (/^(https?:\/\/|\/(?!\/))/i.test(trimmed)) {
     return trimmed;
   }
