@@ -58,6 +58,7 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
   const viewerContainerRef = useRef<HTMLDivElement | null>(null);
   const turntableContainerRef = useRef<HTMLDivElement | null>(null);
   const panoContainerRef = useRef<HTMLDivElement | null>(null);
+  const panoViewerRef = useRef<any>(null);
 
   const activeVariant =
     validVariants.find((v) => v.id === activeId) || validVariants[0];
@@ -140,10 +141,12 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
       autoLoad: true,
       autoRotate: 0,
       compass: false,
-      showFullscreenCtrl: true,
+      showControls: false,
       hfov: 95,
     });
+    panoViewerRef.current = viewer;
     return () => {
+      panoViewerRef.current = null;
       try {
         viewer.destroy();
       } catch {
@@ -318,28 +321,6 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
                 className="max-h-full max-w-full object-contain transition-transform duration-150"
               />
             ) : null}
-
-            <div className="absolute bottom-3 right-3 flex items-center gap-1 rounded-lg bg-black/75 border border-white/15 p-1">
-              <button
-                type="button"
-                onClick={() => setTurntableZoom((z) => Math.max(1, Number((z - 0.25).toFixed(2))))}
-                className="p-1 text-slate-300 hover:text-white"
-                title="Zoom Out"
-              >
-                <ZoomOut size={14} />
-              </button>
-              <button
-                type="button"
-                onClick={() => setTurntableZoom((z) => Math.min(3, Number((z + 0.25).toFixed(2))))}
-                className="p-1 text-slate-300 hover:text-white"
-                title="Zoom In"
-              >
-                <ZoomIn size={14} />
-              </button>
-            </div>
-            <div className="pointer-events-none absolute bottom-3 left-3 rounded bg-black/75 border border-white/10 px-2.5 py-1 text-[10px] text-slate-300">
-              Drag to rotate • Scroll to zoom
-            </div>
           </div>
         ) : scriptLoaded ? (
           // @ts-expect-error custom web component model-viewer
@@ -365,6 +346,47 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
             <Box size={28} className="animate-pulse text-cyan-400" />
             <span>Loading 3D WebGL Viewer...</span>
           </div>
+        )}
+
+        {/* Uniform Zoom & Hint Controls for both Exterior Turntable & Interior Panorama */}
+        {(isTurntable || isPanorama) && (
+          <>
+            <div className="z-10 pointer-events-none absolute bottom-3 left-3 rounded bg-black/75 border border-white/10 px-2.5 py-1 text-[10px] text-slate-300">
+              {isPanorama ? "Drag to look around • Scroll to zoom" : "Drag to rotate • Scroll to zoom"}
+            </div>
+            <div className="z-10 absolute bottom-3 right-3 flex items-center gap-1 rounded-lg bg-black/75 border border-white/15 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  if (isPanorama && panoViewerRef.current) {
+                    const nextHfov = Math.min(120, (panoViewerRef.current.getHfov?.() ?? 95) + 12);
+                    panoViewerRef.current.setHfov?.(nextHfov);
+                  } else {
+                    setTurntableZoom((z) => Math.max(1, Number((z - 0.25).toFixed(2))));
+                  }
+                }}
+                className="p-1 text-slate-300 hover:text-white"
+                title="Zoom Out"
+              >
+                <ZoomOut size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isPanorama && panoViewerRef.current) {
+                    const nextHfov = Math.max(40, (panoViewerRef.current.getHfov?.() ?? 95) - 12);
+                    panoViewerRef.current.setHfov?.(nextHfov);
+                  } else {
+                    setTurntableZoom((z) => Math.min(3, Number((z + 0.25).toFixed(2))));
+                  }
+                }}
+                className="p-1 text-slate-300 hover:text-white"
+                title="Zoom In"
+              >
+                <ZoomIn size={14} />
+              </button>
+            </div>
+          </>
         )}
       </div>
 
