@@ -32,6 +32,11 @@ export type Category = {
   asset_count?: number;
 };
 
+export type Preview3DInterior = {
+  label: string;
+  url: string;
+};
+
 export type Preview3DVariant = {
   id: string;
   label: string;
@@ -41,6 +46,7 @@ export type Preview3DVariant = {
   camera_orbit?: string;
   interior_target?: string;
   panorama_url?: string;
+  interior_panoramas?: Preview3DInterior[];
   turntable_frames?: string[];
 };
 

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Box, Eye, Plus, Trash2, Wand2 } from "lucide-react";
-import type { Preview3DVariant } from "@/lib/api";
+import type { Preview3DInterior, Preview3DVariant } from "@/lib/api";
 import { Product3DViewer } from "@/components/product-3d-viewer";
 
 interface Preview3DEditorProps {
@@ -222,18 +222,10 @@ export function Preview3DEditor({
                         </label>
                       </div>
                     ) : mode === "panorama" ? (
-                      <label className="block">
-                        <span className="text-xs text-slate-300">
-                          360° Equirectangular Interior Panorama Image URL
-                        </span>
-                        <input
-                          type="url"
-                          value={variant.panorama_url || ""}
-                          onChange={(e) => updateVariant(idx, { panorama_url: e.target.value })}
-                          placeholder="https://.../interior_360.jpg"
-                          className="mt-1 w-full rounded border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
-                        />
-                      </label>
+                      <InteriorPanoramasEditor
+                        variant={variant}
+                        onChange={(patch) => updateVariant(idx, patch)}
+                      />
                     ) : (
                       <div className="space-y-2.5">
                         <TurntableFrameGenerator
@@ -258,18 +250,11 @@ export function Preview3DEditor({
                             className="mt-1 w-full rounded border border-white/10 bg-black/50 px-3 py-2 font-mono text-xs text-white"
                           />
                         </label>
-                        <label className="block">
-                          <span className="text-xs text-slate-300">
-                            Interior 360° Panorama URL (Optional — adds 💺 Go Inside toggle to this same variant)
-                          </span>
-                          <input
-                            type="url"
-                            value={variant.panorama_url || ""}
-                            onChange={(e) => updateVariant(idx, { panorama_url: e.target.value })}
-                            placeholder="https://.../interior_360.jpg"
-                            className="mt-1 w-full rounded border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
-                          />
-                        </label>
+                        <InteriorPanoramasEditor
+                          variant={variant}
+                          optional
+                          onChange={(patch) => updateVariant(idx, patch)}
+                        />
                       </div>
                     )}
                   </div>
@@ -277,6 +262,91 @@ export function Preview3DEditor({
               })}
             </div>
           )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function InteriorPanoramasEditor({
+  variant,
+  optional = false,
+  onChange,
+}: {
+  variant: Preview3DVariant;
+  optional?: boolean;
+  onChange: (patch: Partial<Preview3DVariant>) => void;
+}) {
+  const items: Preview3DInterior[] =
+    Array.isArray(variant.interior_panoramas) && variant.interior_panoramas.length > 0
+      ? variant.interior_panoramas
+      : variant.panorama_url?.trim()
+      ? [{ label: "Main Cabin", url: variant.panorama_url }]
+      : [];
+
+  const sync = (next: Preview3DInterior[]) => {
+    onChange({
+      interior_panoramas: next,
+      panorama_url: next.find((item) => item.url.trim())?.url || "",
+    });
+  };
+
+  return (
+    <div className="rounded-lg border border-emerald-500/25 bg-emerald-950/15 p-2.5 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-emerald-200">
+          Interior 360° Panorama Views {optional ? "(Optional — adds 💺 Go Inside toggle)" : ""}
+        </span>
+        <button
+          type="button"
+          onClick={() =>
+            sync([
+              ...items,
+              { label: items.length === 0 ? "Main Cabin" : `Interior ${items.length + 1}`, url: "" },
+            ])
+          }
+          className="inline-flex items-center gap-1 rounded bg-emerald-600/80 hover:bg-emerald-500 px-2 py-1 text-[11px] font-bold text-white transition"
+        >
+          <Plus size={12} /> Add Interior View
+        </button>
+      </div>
+
+      {items.length === 0 ? (
+        <p className="text-[11px] text-slate-400">
+          No interior panoramas added yet. Click &quot;Add Interior View&quot; to add 1 or more cabin/corridor 360° photos.
+        </p>
+      ) : (
+        <div className="space-y-2">
+          {items.map((item, i) => (
+            <div key={i} className="grid gap-2 sm:grid-cols-12 items-center">
+              <input
+                type="text"
+                value={item.label}
+                onChange={(e) =>
+                  sync(items.map((x, idx) => (idx === i ? { ...x, label: e.target.value } : x)))
+                }
+                placeholder="e.g. Main Cabin, Corridor"
+                className="sm:col-span-4 rounded border border-white/10 bg-black/50 px-2.5 py-1.5 text-xs text-white"
+              />
+              <input
+                type="url"
+                value={item.url}
+                onChange={(e) =>
+                  sync(items.map((x, idx) => (idx === i ? { ...x, url: e.target.value } : x)))
+                }
+                placeholder="https://.../interior_360.jpg"
+                className="sm:col-span-7 rounded border border-white/10 bg-black/50 px-2.5 py-1.5 text-xs text-white"
+              />
+              <button
+                type="button"
+                onClick={() => sync(items.filter((_, idx) => idx !== i))}
+                className="sm:col-span-1 inline-flex items-center justify-center rounded p-1.5 text-rose-400 hover:bg-rose-500/10"
+                title="Remove Interior View"
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
+          ))}
         </div>
       )}
     </div>

@@ -29,14 +29,17 @@ interface Product3DViewerProps {
 }
 
 export function Product3DViewer({ variants, title, compact = false }: Product3DViewerProps) {
-  const validVariants = variants.filter(
-    (v) =>
-      v &&
-      ((v.mode === "panorama" && v.panorama_url?.trim()) ||
-        (v.mode === "turntable" &&
-          ((Array.isArray(v.turntable_frames) && v.turntable_frames.length > 0) || v.panorama_url?.trim())) ||
-        ((!v.mode || v.mode === "glb") && v.glb_url?.trim()))
-  );
+  const validVariants = variants.filter((v) => {
+    if (!v) return false;
+    const hasPano =
+      Boolean(v.panorama_url?.trim()) ||
+      (Array.isArray(v.interior_panoramas) && v.interior_panoramas.some((p) => p?.url?.trim()));
+    if (v.mode === "panorama") return hasPano;
+    if (v.mode === "turntable") {
+      return (Array.isArray(v.turntable_frames) && v.turntable_frames.length > 0) || hasPano;
+    }
+    return Boolean(v.glb_url?.trim());
+  });
 
   const [activeId, setActiveId] = useState(validVariants[0]?.id || "");
   const [cameraOrbit, setCameraOrbit] = useState(validVariants[0]?.camera_orbit || "42deg 74deg 105%");
@@ -48,6 +51,7 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
 
   // Turntable & Panorama refs
   const [frameIndex, setFrameIndex] = useState(0);
+  const [interiorIndex, setInteriorIndex] = useState(0);
   const [turntableZoom, setTurntableZoom] = useState(1);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const dragStartX = useRef<number | null>(null);
@@ -63,7 +67,17 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
     mode === "turntable" &&
     Array.isArray(activeVariant?.turntable_frames) &&
     activeVariant.turntable_frames.length > 0;
-  const hasPanorama = Boolean(activeVariant?.panorama_url?.trim());
+  const interiorPanoramas =
+    Array.isArray(activeVariant?.interior_panoramas) &&
+    activeVariant.interior_panoramas.some((p) => p?.url?.trim())
+      ? activeVariant.interior_panoramas.filter((p) => p?.url?.trim())
+      : activeVariant?.panorama_url?.trim()
+      ? [{ label: "Main Cabin", url: activeVariant.panorama_url.trim() }]
+      : [];
+  const safeInteriorIndex =
+    interiorPanoramas.length > 0 ? interiorIndex % interiorPanoramas.length : 0;
+  const activePanoramaUrl = interiorPanoramas[safeInteriorIndex]?.url || "";
+  const hasPanorama = interiorPanoramas.length > 0;
   const isPanorama =
     mode === "panorama" || (mode === "turntable" && (isInteriorView || !hasTurntable) && hasPanorama);
   const isTurntable = mode === "turntable" && !isPanorama;
@@ -116,10 +130,10 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
 
   // Initialize Pannellum viewer for 360° Interior Panorama
   useEffect(() => {
-    if (!isPanorama || !pannellumReady || !panoContainerRef.current || !activeVariant?.panorama_url) return;
+    if (!isPanorama || !pannellumReady || !panoContainerRef.current || !activePanoramaUrl) return;
     const pannellum = (window as any).pannellum;
     if (!pannellum) return;
-    const panoUrl = normalizeImageUrl(activeVariant.panorama_url);
+    const panoUrl = normalizeImageUrl(activePanoramaUrl);
     const viewer = pannellum.viewer(panoContainerRef.current, {
       type: "equirectangular",
       panorama: panoUrl,
@@ -136,7 +150,7 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
         // ignore cleanup error
       }
     };
-  }, [isPanorama, pannellumReady, activeVariant?.id, activeVariant?.panorama_url]);
+  }, [isPanorama, pannellumReady, activeVariant?.id, activePanoramaUrl]);
 
   // Track native browser fullscreen state
   useEffect(() => {
@@ -200,6 +214,7 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
               onClick={() => {
                 setActiveId(variant.id);
                 setFrameIndex(0);
+                setInteriorIndex(0);
                 setIsInteriorView(false);
                 setCameraOrbit(variant.camera_orbit || "42deg 74deg 105%");
                 setCameraTarget("auto");
@@ -352,6 +367,29 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
           </div>
         )}
       </div>
+
+      {/* Multi-Interior Switcher Strip when a coach has 2+ interior panoramas */}
+      {isPanorama && interiorPanoramas.length > 1 && (
+        <div className="z-10 flex items-center gap-1.5 overflow-x-auto border-t border-white/10 bg-black/80 px-3 py-2 backdrop-blur-md">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 shrink-0">
+            Interior:
+          </span>
+          {interiorPanoramas.map((item, idx) => (
+            <button
+              key={`${item.label}-${idx}`}
+              type="button"
+              onClick={() => setInteriorIndex(idx)}
+              className={`shrink-0 rounded border px-2.5 py-0.5 text-[11px] font-semibold transition ${
+                idx === safeInteriorIndex
+                  ? "border-emerald-400 bg-emerald-500/25 text-emerald-100"
+                  : "border-white/10 bg-white/5 text-slate-300 hover:bg-white/15 hover:text-white"
+              }`}
+            >
+              {item.label || `Interior ${idx + 1}`}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Camera Preset Strip for 3D GLB mode */}
       {!isTurntable && !isPanorama && (
