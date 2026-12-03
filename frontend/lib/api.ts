@@ -32,10 +32,12 @@ export type Category = {
 export type Preview3DVariant = {
   id: string;
   label: string;
-  mode?: "glb" | "turntable";
+  mode?: "glb" | "turntable" | "panorama";
   glb_url?: string;
   poster_url?: string;
   camera_orbit?: string;
+  interior_target?: string;
+  panorama_url?: string;
   turntable_frames?: string[];
 };
 

@@ -145,18 +145,21 @@ export function Preview3DEditor({
                         <select
                           value={mode}
                           onChange={(e) =>
-                            updateVariant(idx, { mode: e.target.value as "glb" | "turntable" })
+                            updateVariant(idx, {
+                              mode: e.target.value as "glb" | "turntable" | "panorama",
+                            })
                           }
                           className="mt-1 w-full rounded border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
                         >
                           <option value="glb">3D .GLB Model (Full Free Rotate/Zoom)</option>
+                          <option value="panorama">360° Interior Panorama (100% Unstealable)</option>
                           <option value="turntable">360° Turntable Images (100% Unstealable)</option>
                         </select>
                       </label>
                     </div>
 
                     {mode === "glb" ? (
-                      <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="grid gap-3 sm:grid-cols-3">
                         <label className="block">
                           <span className="text-xs text-slate-300">.GLB File URL (CORS-enabled CDN)</span>
                           <input
@@ -177,7 +180,30 @@ export function Preview3DEditor({
                             className="mt-1 w-full rounded border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
                           />
                         </label>
+                        <label className="block">
+                          <span className="text-xs text-slate-300">Inside Cabin Target (Optional)</span>
+                          <input
+                            type="text"
+                            value={variant.interior_target || ""}
+                            onChange={(e) => updateVariant(idx, { interior_target: e.target.value })}
+                            placeholder="0m 1.5m 0m"
+                            className="mt-1 w-full rounded border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
+                          />
+                        </label>
                       </div>
+                    ) : mode === "panorama" ? (
+                      <label className="block">
+                        <span className="text-xs text-slate-300">
+                          360° Equirectangular Interior Panorama Image URL
+                        </span>
+                        <input
+                          type="url"
+                          value={variant.panorama_url || ""}
+                          onChange={(e) => updateVariant(idx, { panorama_url: e.target.value })}
+                          placeholder="https://.../interior_360.jpg"
+                          className="mt-1 w-full rounded border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
+                        />
+                      </label>
                     ) : (
                       <label className="block">
                         <span className="text-xs text-slate-300">

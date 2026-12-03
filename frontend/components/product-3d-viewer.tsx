@@ -6,13 +6,18 @@ import { normalizeImageUrl, type Preview3DVariant } from "@/lib/api";
 
 const MODEL_VIEWER_SCRIPT_SRC =
   "https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js";
+const PANNELLUM_JS_SRC =
+  "https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js";
+const PANNELLUM_CSS_SRC =
+  "https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css";
 
 const CAMERA_PRESETS = [
-  { label: "3/4 View", orbit: "42deg 74deg 105%" },
-  { label: "Front Nose", orbit: "0deg 82deg 95%" },
-  { label: "Side Profile", orbit: "90deg 82deg 115%" },
-  { label: "Roof / Panto", orbit: "25deg 35deg 110%" },
-  { label: "Bogie / Low", orbit: "55deg 98deg 90%" },
+  { label: "3/4 View", orbit: "42deg 74deg 105%", target: "auto" },
+  { label: "Front Nose", orbit: "0deg 82deg 95%", target: "auto" },
+  { label: "Side Profile", orbit: "90deg 82deg 115%", target: "auto" },
+  { label: "Roof / Panto", orbit: "25deg 35deg 110%", target: "auto" },
+  { label: "Bogie / Low", orbit: "55deg 98deg 90%", target: "auto" },
+  { label: "Inside Cabin", orbit: "0deg 88deg 0.4m", target: "interior" },
 ];
 
 interface Product3DViewerProps {
@@ -25,29 +30,35 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
   const validVariants = variants.filter(
     (v) =>
       v &&
-      ((v.mode !== "turntable" && v.glb_url?.trim()) ||
-        (v.mode === "turntable" && Array.isArray(v.turntable_frames) && v.turntable_frames.length > 0))
+      ((v.mode === "panorama" && v.panorama_url?.trim()) ||
+        (v.mode === "turntable" && Array.isArray(v.turntable_frames) && v.turntable_frames.length > 0) ||
+        ((!v.mode || v.mode === "glb") && v.glb_url?.trim()))
   );
 
   const [activeId, setActiveId] = useState(validVariants[0]?.id || "");
   const [autoRotate, setAutoRotate] = useState(true);
   const [nightMode, setNightMode] = useState(false);
   const [cameraOrbit, setCameraOrbit] = useState(validVariants[0]?.camera_orbit || "42deg 74deg 105%");
+  const [cameraTarget, setCameraTarget] = useState("auto");
   const [scriptLoaded, setScriptLoaded] = useState(false);
+  const [pannellumReady, setPannellumReady] = useState(false);
 
-  // Turntable state
+  // Turntable & Panorama refs
   const [frameIndex, setFrameIndex] = useState(0);
   const [turntableZoom, setTurntableZoom] = useState(1);
   const dragStartX = useRef<number | null>(null);
+  const panoContainerRef = useRef<HTMLDivElement | null>(null);
 
   const activeVariant =
     validVariants.find((v) => v.id === activeId) || validVariants[0];
 
-  const isTurntable = activeVariant?.mode === "turntable";
+  const mode = activeVariant?.mode || "glb";
+  const isTurntable = mode === "turntable";
+  const isPanorama = mode === "panorama";
 
   // Dynamically load @google/model-viewer only when a .glb variant is displayed
   useEffect(() => {
-    if (!activeVariant || isTurntable) return;
+    if (!activeVariant || isTurntable || isPanorama) return;
     if (typeof window === "undefined") return;
     if (customElements.get("model-viewer")) {
       setScriptLoaded(true);
@@ -63,7 +74,56 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
     script.src = MODEL_VIEWER_SCRIPT_SRC;
     script.onload = () => setScriptLoaded(true);
     document.head.appendChild(script);
-  }, [activeVariant, isTurntable]);
+  }, [activeVariant, isTurntable, isPanorama]);
+
+  // Dynamically load Pannellum only when a 360° Panorama variant is displayed
+  useEffect(() => {
+    if (!activeVariant || !isPanorama) return;
+    if (typeof window === "undefined") return;
+    if (!document.querySelector(`link[href="${PANNELLUM_CSS_SRC}"]`)) {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = PANNELLUM_CSS_SRC;
+      document.head.appendChild(link);
+    }
+    if ((window as any).pannellum) {
+      setPannellumReady(true);
+      return;
+    }
+    const existing = document.querySelector(`script[src="${PANNELLUM_JS_SRC}"]`);
+    if (existing) {
+      existing.addEventListener("load", () => setPannellumReady(true));
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = PANNELLUM_JS_SRC;
+    script.onload = () => setPannellumReady(true);
+    document.head.appendChild(script);
+  }, [activeVariant, isPanorama]);
+
+  // Initialize Pannellum viewer for 360° Interior Panorama
+  useEffect(() => {
+    if (!isPanorama || !pannellumReady || !panoContainerRef.current || !activeVariant?.panorama_url) return;
+    const pannellum = (window as any).pannellum;
+    if (!pannellum) return;
+    const panoUrl = normalizeImageUrl(activeVariant.panorama_url);
+    const viewer = pannellum.viewer(panoContainerRef.current, {
+      type: "equirectangular",
+      panorama: panoUrl,
+      autoLoad: true,
+      autoRotate: autoRotate ? -2 : 0,
+      compass: false,
+      showFullscreenCtrl: true,
+      hfov: 95,
+    });
+    return () => {
+      try {
+        viewer.destroy();
+      } catch {
+        // ignore cleanup error
+      }
+    };
+  }, [isPanorama, pannellumReady, activeVariant?.id, activeVariant?.panorama_url, autoRotate]);
 
   // Auto-spin for 360° Turntable mode
   useEffect(() => {
@@ -91,7 +151,7 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="inline-flex items-center gap-1 rounded bg-cyan-500/20 border border-cyan-400/35 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-cyan-200">
             <Box size={11} />
-            {isTurntable ? "360° Spin" : "3D Preview"}
+            {isPanorama ? "360° Interior" : isTurntable ? "360° Spin" : "3D Preview"}
           </span>
           {validVariants.map((variant) => (
             <button
@@ -101,6 +161,7 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
                 setActiveId(variant.id);
                 setFrameIndex(0);
                 setCameraOrbit(variant.camera_orbit || "42deg 74deg 105%");
+                setCameraTarget("auto");
               }}
               className={`rounded-md px-2 py-1 text-[11px] font-semibold transition ${
                 variant.id === activeVariant.id
@@ -145,7 +206,17 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
 
       {/* Interactive Stage */}
       <div className="relative flex-1 w-full min-h-0 flex items-center justify-center">
-        {isTurntable ? (
+        {isPanorama ? (
+          <div className="relative h-full w-full">
+            <div ref={panoContainerRef} className="h-full w-full" />
+            {!pannellumReady && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-xs text-slate-300 bg-black/70">
+                <Box size={28} className="animate-pulse text-cyan-400" />
+                <span>Loading 360° Interior Panorama...</span>
+              </div>
+            )}
+          </div>
+        ) : isTurntable ? (
           <div
             className="relative h-full w-full cursor-grab active:cursor-grabbing select-none flex items-center justify-center overflow-hidden"
             onPointerDown={(e) => {
@@ -215,6 +286,8 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
             shadow-intensity={nightMode ? "0.4" : "1.1"}
             exposure={nightMode ? "0.55" : "1.05"}
             camera-orbit={cameraOrbit}
+            camera-target={cameraTarget}
+            min-camera-orbit="auto auto 0.2m"
             touch-action="pan-y"
             style={{ width: "100%", height: "100%", backgroundColor: "transparent" }}
           />
@@ -227,7 +300,7 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
       </div>
 
       {/* Camera Preset Strip for 3D GLB mode */}
-      {!isTurntable && (
+      {!isTurntable && !isPanorama && (
         <div className="z-10 flex items-center gap-1.5 overflow-x-auto border-t border-white/10 bg-black/75 px-3 py-2 backdrop-blur-md">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0">
             Camera:
@@ -236,7 +309,14 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
             <button
               key={preset.label}
               type="button"
-              onClick={() => setCameraOrbit(preset.orbit)}
+              onClick={() => {
+                setCameraOrbit(preset.orbit);
+                setCameraTarget(
+                  preset.target === "interior"
+                    ? activeVariant.interior_target || "0m 1.5m 0m"
+                    : "auto"
+                );
+              }}
               className="shrink-0 rounded border border-white/10 bg-white/5 hover:bg-white/15 px-2 py-0.5 text-[10px] font-medium text-slate-200 transition"
             >
               {preset.label}
