@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Box, Eye, Plus, Trash2, Wand2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Box, Copy, Eye, Plus, Trash2, Wand2 } from "lucide-react";
 import type { Preview3DInterior, Preview3DVariant } from "@/lib/api";
 import { Product3DViewer } from "@/components/product-3d-viewer";
 
@@ -59,6 +59,21 @@ export function Preview3DEditor({
     if (target < 0 || target >= variants.length) return;
     const next = [...variants];
     [next[idx], next[target]] = [next[target], next[idx]];
+    onVariantsChange(next);
+  };
+
+  const duplicateVariant = (idx: number) => {
+    const src = variants[idx];
+    if (!src) return;
+    const copy: Preview3DVariant = {
+      ...src,
+      id: `variant_${Date.now()}_${idx}`,
+      label: `${src.label} (Copy)`,
+      turntable_frames: [...(src.turntable_frames || [])],
+      interior_panoramas: (src.interior_panoramas || []).map((p) => ({ ...p })),
+    };
+    const next = [...variants];
+    next.splice(idx + 1, 0, copy);
     onVariantsChange(next);
   };
 
@@ -150,6 +165,14 @@ export function Preview3DEditor({
                         </button>
                         <button
                           type="button"
+                          onClick={() => duplicateVariant(idx)}
+                          title="Duplicate Variant (keeps Interior & Group)"
+                          className="inline-flex items-center gap-1 rounded border border-cyan-400/25 bg-cyan-500/10 px-2 py-1 text-xs text-cyan-200 hover:bg-cyan-500/20"
+                        >
+                          <Copy size={13} /> Duplicate
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => removeVariant(idx)}
                           className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-rose-400 hover:bg-rose-500/10"
                         >
@@ -158,14 +181,25 @@ export function Preview3DEditor({
                       </div>
                     </div>
 
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <label className="block">
+                        <span className="text-xs text-slate-300">Group / Coach (Optional)</span>
+                        <input
+                          type="text"
+                          value={variant.group || ""}
+                          onChange={(e) => updateVariant(idx, { group: e.target.value })}
+                          placeholder="e.g. Blue Loco, Saffron Loco, 3AC"
+                          className="mt-1 w-full rounded border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
+                        />
+                      </label>
+
                       <label className="block">
                         <span className="text-xs text-slate-300">Variant Label (shown as button)</span>
                         <input
                           type="text"
                           value={variant.label}
                           onChange={(e) => updateVariant(idx, { label: e.target.value })}
-                          placeholder="e.g. Loco 1 – Closed Nose, 1st AC Coach"
+                          placeholder="e.g. Closed Nose, Semi-Open, Open"
                           className="mt-1 w-full rounded border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
                         />
                       </label>

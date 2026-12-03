@@ -44,6 +44,7 @@ export type Preview3DInterior = {
 export type Preview3DVariant = {
   id: string;
   label: string;
+  group?: string;
   mode?: "glb" | "turntable" | "panorama";
   glb_url?: string;
   poster_url?: string;

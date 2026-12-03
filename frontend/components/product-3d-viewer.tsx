@@ -194,6 +194,37 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
   const frames = (activeVariant.turntable_frames || []).map((f) => normalizeImageUrl(f)).filter(Boolean);
   const safeFrameIndex = frames.length > 0 ? frameIndex % frames.length : 0;
 
+  const selectVariant = (variant: Preview3DVariant) => {
+    setActiveId(variant.id);
+    setFrameIndex(0);
+    setInteriorIndex(0);
+    setIsInteriorView(false);
+    setCameraOrbit(variant.camera_orbit || "42deg 74deg 105%");
+    setCameraTarget("auto");
+    setFieldOfView("38deg");
+  };
+
+  // Group variants by optional `group` name while preserving Admin order
+  const coachGroups: { key: string; label: string; items: Preview3DVariant[] }[] = [];
+  const groupIndexByKey = new Map<string, number>();
+  for (const variant of validVariants) {
+    const groupName = (variant.group || "").trim();
+    const key = groupName ? `group:${groupName.toLowerCase()}` : `single:${variant.id}`;
+    const existingIdx = groupIndexByKey.get(key);
+    if (existingIdx !== undefined) {
+      coachGroups[existingIdx].items.push(variant);
+    } else {
+      groupIndexByKey.set(key, coachGroups.length);
+      coachGroups.push({
+        key,
+        label: groupName || variant.label,
+        items: [variant],
+      });
+    }
+  }
+  const activeGroup =
+    coachGroups.find((g) => g.items.some((v) => v.id === activeVariant.id)) || coachGroups[0];
+
   return (
     <div
       ref={viewerContainerRef}
@@ -203,35 +234,35 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
           : `rounded-xl border border-cyan-500/30 ${compact ? "h-[320px]" : "h-full min-h-[340px]"}`
       }`}
     >
-      {/* Top Variant Selector & Controls */}
+      {/* Top Coach / Group Selector & Controls */}
       <div className="z-10 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/75 px-3 py-2 backdrop-blur-md">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="inline-flex items-center gap-1 rounded bg-cyan-500/20 border border-cyan-400/35 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-cyan-200">
             <Box size={11} />
             {isPanorama ? "360° Interior" : isTurntable ? "360° Spin" : "3D Preview"}
           </span>
-          {validVariants.map((variant) => (
-            <button
-              key={variant.id}
-              type="button"
-              onClick={() => {
-                setActiveId(variant.id);
-                setFrameIndex(0);
-                setInteriorIndex(0);
-                setIsInteriorView(false);
-                setCameraOrbit(variant.camera_orbit || "42deg 74deg 105%");
-                setCameraTarget("auto");
-                setFieldOfView("38deg");
-              }}
-              className={`rounded-md px-2 py-1 text-[11px] font-semibold transition ${
-                variant.id === activeVariant.id
-                  ? "bg-rail-amber text-black font-bold"
-                  : "bg-white/5 text-slate-300 hover:bg-white/15 hover:text-white"
-              }`}
-            >
-              {variant.label}
-            </button>
-          ))}
+          {coachGroups.map((grp) => {
+            const isGroupActive = grp.key === activeGroup?.key;
+            return (
+              <button
+                key={grp.key}
+                type="button"
+                onClick={() => {
+                  if (!isGroupActive && grp.items[0]) {
+                    selectVariant(grp.items[0]);
+                  }
+                }}
+                className={`rounded-md px-2 py-1 text-[11px] font-semibold transition ${
+                  isGroupActive
+                    ? "bg-rail-amber text-black font-bold"
+                    : "bg-white/5 text-slate-300 hover:bg-white/15 hover:text-white"
+                }`}
+              >
+                {grp.label}
+                {grp.items.length > 1 ? ` (${grp.items.length})` : ""}
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -275,6 +306,29 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
           </button>
         </div>
       </div>
+
+      {/* Sub-Variant Selector Strip (shown when active coach/group has 2+ variations) */}
+      {activeGroup && activeGroup.items.length > 1 && (
+        <div className="z-10 flex items-center gap-1.5 overflow-x-auto border-b border-white/10 bg-black/60 px-3 py-1.5 backdrop-blur-md">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0">
+            Variation:
+          </span>
+          {activeGroup.items.map((variant) => (
+            <button
+              key={variant.id}
+              type="button"
+              onClick={() => selectVariant(variant)}
+              className={`shrink-0 rounded border px-2 py-0.5 text-[11px] font-semibold transition ${
+                variant.id === activeVariant.id
+                  ? "border-cyan-400 bg-cyan-500/25 text-cyan-100"
+                  : "border-white/10 bg-white/5 text-slate-300 hover:bg-white/15 hover:text-white"
+              }`}
+            >
+              {variant.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Interactive Stage */}
       <div className="relative flex-1 w-full min-h-0 flex items-center justify-center">
