@@ -204,3 +204,49 @@ class ComboPackTests(TestCase):
         self.pack.save()
         res_ended = self.client.get(f"/api/assets/{self.pack.slug}/")
         self.assertIn("ended", res_ended.data["combo_buy_blocked_reason"].lower())
+
+    def test_remaining_value_percent_proration_for_differently_priced_items(self):
+        item_199 = Asset.objects.create(
+            title="VB CC 199",
+            slug="vb-cc-199",
+            category=self.category,
+            price=Decimal("199.00"),
+            original_price=Decimal("399.00"),
+            is_published=True,
+        )
+        item_299 = Asset.objects.create(
+            title="VB Sleeper 299",
+            slug="vb-sleeper-299",
+            category=self.category,
+            price=Decimal("299.00"),
+            original_price=Decimal("699.00"),
+            is_published=True,
+        )
+        combo_449 = Asset.objects.create(
+            title="VB Combo 449",
+            slug="vb-combo-449",
+            category=self.category,
+            price=Decimal("449.00"),
+            original_price=Decimal("498.00"),
+            is_combo_pack=True,
+            combo_proration_mode="REMAINING_VALUE_PERCENT",
+            combo_remaining_discount_percent=15,
+            is_published=True,
+        )
+        combo_449.combo_items.add(item_199, item_299)
+
+        # User owns item_199 -> remaining is 299.00 -> 15% off 299.00 = 44.85 -> 254.15
+        Order.objects.create(
+            user=self.user,
+            asset=item_199,
+            amount=item_199.price,
+            status=Order.Status.PAID,
+            download_enabled=True,
+        )
+        self.client.force_authenticate(user=self.user)
+        res = self.client.get(f"/api/assets/{combo_449.slug}/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["combo_owned_value"], "199.00")
+        self.assertEqual(res.data["combo_unowned_value"], "299.00")
+        self.assertEqual(res.data["combo_proration_discount"], "44.85")
+        self.assertEqual(res.data["user_effective_price"], "254.15")

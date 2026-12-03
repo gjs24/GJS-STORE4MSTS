@@ -371,6 +371,8 @@ class AssetListSerializer(serializers.ModelSerializer):
     combo_required_asset_titles = serializers.SerializerMethodField()
     combo_items_summary = serializers.SerializerMethodField()
     combo_total_value = serializers.SerializerMethodField()
+    combo_unowned_value = serializers.SerializerMethodField()
+    combo_owned_value = serializers.SerializerMethodField()
     combo_savings_amount = serializers.SerializerMethodField()
     combo_proration_discount = serializers.SerializerMethodField()
     combo_owned_count = serializers.SerializerMethodField()
@@ -467,6 +469,8 @@ class AssetListSerializer(serializers.ModelSerializer):
             "combo_include_board_templates",
             "combo_auto_grant_future_items",
             "combo_prorate_owned",
+            "combo_proration_mode",
+            "combo_remaining_discount_percent",
             "combo_min_prorated_price",
             "combo_max_buyers",
             "combo_starts_at",
@@ -483,6 +487,8 @@ class AssetListSerializer(serializers.ModelSerializer):
             "combo_buy_blocked_reason",
             "combo_items_summary",
             "combo_total_value",
+            "combo_unowned_value",
+            "combo_owned_value",
             "combo_savings_amount",
             "combo_proration_discount",
             "combo_owned_count",
@@ -552,6 +558,8 @@ class AssetListSerializer(serializers.ModelSerializer):
             combo_info = calculate_combo_pack_pricing(instance, base_eff, user=user)
             ret["user_effective_price"] = f"{combo_info['effective_price']:.2f}"
             ret["combo_total_value"] = f"{combo_info['total_value']:.2f}"
+            ret["combo_unowned_value"] = f"{combo_info['unowned_value']:.2f}"
+            ret["combo_owned_value"] = f"{combo_info['owned_value']:.2f}"
             ret["combo_savings_amount"] = f"{combo_info['savings_vs_total']:.2f}"
             ret["combo_proration_discount"] = f"{combo_info['proration_discount']:.2f}"
             ret["combo_owned_count"] = len(combo_info["owned_ids"])
@@ -614,6 +622,16 @@ class AssetListSerializer(serializers.ModelSerializer):
         if not getattr(obj, "is_combo_pack", False):
             return "0.00"
         return f"{self._get_combo_pricing_cached(obj)['total_value']:.2f}"
+
+    def get_combo_unowned_value(self, obj):
+        if not getattr(obj, "is_combo_pack", False):
+            return "0.00"
+        return f"{self._get_combo_pricing_cached(obj)['unowned_value']:.2f}"
+
+    def get_combo_owned_value(self, obj):
+        if not getattr(obj, "is_combo_pack", False):
+            return "0.00"
+        return f"{self._get_combo_pricing_cached(obj)['owned_value']:.2f}"
 
     def get_combo_savings_amount(self, obj):
         if not getattr(obj, "is_combo_pack", False):

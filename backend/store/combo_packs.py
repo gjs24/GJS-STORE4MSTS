@@ -157,13 +157,30 @@ def calculate_combo_pack_pricing(pack_asset, base_effective_price: Decimal, user
         effective_price = Decimal(existing_special_price)
         existing_user_price_applied = True
 
+    proration_mode = getattr(pack_asset, "combo_proration_mode", "NONE") or "NONE"
+    if proration_mode == "NONE" and getattr(pack_asset, "combo_prorate_owned", False):
+        proration_mode = "COUNT_SPLIT"
+
+    unowned_value = sum(
+        (get_item_full_selling_price(item) for item in items if item.id not in owned_ids),
+        Decimal("0.00"),
+    )
+    owned_value = max(Decimal("0.00"), total_value - unowned_value)
+
     proration_discount = Decimal("0.00")
-    if (
-        getattr(pack_asset, "combo_prorate_owned", False)
-        and items
-        and owned_ids
-        and effective_price > Decimal("0.00")
-    ):
+    if proration_mode == "REMAINING_VALUE_PERCENT" and items and owned_ids:
+        if len(owned_ids) >= len(items):
+            proration_discount = effective_price
+            effective_price = Decimal("0.00")
+        else:
+            rem_pct = min(100, max(0, int(getattr(pack_asset, "combo_remaining_discount_percent", 0) or 0)))
+            raw_discount = (unowned_value * Decimal(rem_pct) / Decimal("100")).quantize(Decimal("0.01"))
+            min_floor = Decimal(getattr(pack_asset, "combo_min_prorated_price", Decimal("0.00")) or 0)
+            discounted = max(min_floor, unowned_value - raw_discount)
+            discounted = min(unowned_value, discounted)
+            proration_discount = (unowned_value - discounted).quantize(Decimal("0.01"))
+            effective_price = discounted.quantize(Decimal("0.01"))
+    elif proration_mode == "COUNT_SPLIT" and items and owned_ids and effective_price > Decimal("0.00"):
         owned_count = len(owned_ids)
         total_count = len(items)
         min_floor = Decimal(getattr(pack_asset, "combo_min_prorated_price", Decimal("0.00")) or 0)
@@ -184,8 +201,11 @@ def calculate_combo_pack_pricing(pack_asset, base_effective_price: Decimal, user
     return {
         "items": items,
         "total_value": total_value,
+        "unowned_value": unowned_value,
+        "owned_value": owned_value,
         "owned_ids": owned_ids,
         "effective_price": effective_price,
+        "proration_mode": proration_mode,
         "proration_discount": proration_discount,
         "savings_vs_total": savings_vs_total,
         "sold_count": sold_count,

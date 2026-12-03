@@ -14,6 +14,8 @@ export type ComboPackConfig = {
   combo_include_board_templates: boolean;
   combo_auto_grant_future_items: boolean;
   combo_prorate_owned: boolean;
+  combo_proration_mode: "NONE" | "REMAINING_VALUE_PERCENT" | "COUNT_SPLIT";
+  combo_remaining_discount_percent: number;
   combo_min_prorated_price: string;
   combo_max_buyers: number;
   combo_starts_at: string;
@@ -33,6 +35,8 @@ export const DEFAULT_COMBO_PACK_CONFIG: ComboPackConfig = {
   combo_include_board_templates: true,
   combo_auto_grant_future_items: true,
   combo_prorate_owned: false,
+  combo_proration_mode: "NONE",
+  combo_remaining_discount_percent: 15,
   combo_min_prorated_price: "0.00",
   combo_max_buyers: 0,
   combo_starts_at: "",
@@ -53,6 +57,9 @@ export function comboConfigFromAsset(data: Asset): ComboPackConfig {
     combo_include_board_templates: data.combo_include_board_templates !== false,
     combo_auto_grant_future_items: data.combo_auto_grant_future_items !== false,
     combo_prorate_owned: Boolean(data.combo_prorate_owned),
+    combo_proration_mode:
+      data.combo_proration_mode || (data.combo_prorate_owned ? "COUNT_SPLIT" : "NONE"),
+    combo_remaining_discount_percent: Number(data.combo_remaining_discount_percent ?? 15),
     combo_min_prorated_price: data.combo_min_prorated_price ? String(data.combo_min_prorated_price) : "0.00",
     combo_max_buyers: Number(data.combo_max_buyers || 0),
     combo_starts_at: data.combo_starts_at ? formatDateTimeLocal(data.combo_starts_at) : "",
@@ -73,7 +80,12 @@ export function appendComboPackFormData(formData: FormData, config: ComboPackCon
   formData.set("combo_include_addons", String(config.combo_include_addons));
   formData.set("combo_include_board_templates", String(config.combo_include_board_templates));
   formData.set("combo_auto_grant_future_items", String(config.combo_auto_grant_future_items));
-  formData.set("combo_prorate_owned", String(config.combo_prorate_owned));
+  formData.set("combo_prorate_owned", String(config.combo_proration_mode !== "NONE"));
+  formData.set("combo_proration_mode", config.combo_proration_mode);
+  formData.set(
+    "combo_remaining_discount_percent",
+    String(Math.min(100, Math.max(0, Number(config.combo_remaining_discount_percent) || 0)))
+  );
   formData.set("combo_min_prorated_price", config.combo_min_prorated_price.trim() || "0.00");
   formData.set("combo_max_buyers", String(Math.max(0, Number(config.combo_max_buyers) || 0)));
   formData.set("combo_starts_at", config.combo_starts_at ? toIsoDateTimeOrEmpty(config.combo_starts_at) : "");
@@ -254,21 +266,93 @@ export function ComboPackBuilder({
 
             <label className="block">
               <span className="text-xs font-semibold text-slate-300">
-                Minimum Prorated Price in ₹ (if Proration enabled)
+                Existing-Owner Proration Mode
               </span>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                disabled={!config.combo_prorate_owned}
-                value={config.combo_min_prorated_price}
-                onChange={(e) =>
-                  onChange({ ...config, combo_min_prorated_price: e.target.value })
-                }
-                className="mt-1.5 w-full rounded border border-white/10 bg-black/50 px-3 py-2.5 text-sm text-white disabled:opacity-50"
-              />
+              <select
+                value={config.combo_proration_mode}
+                onChange={(e) => {
+                  const mode = e.target.value as "NONE" | "REMAINING_VALUE_PERCENT" | "COUNT_SPLIT";
+                  onChange({
+                    ...config,
+                    combo_proration_mode: mode,
+                    combo_prorate_owned: mode !== "NONE",
+                  });
+                }}
+                className="mt-1.5 w-full rounded border border-white/10 bg-black/50 px-3 py-2.5 text-sm text-white"
+              >
+                <option value="NONE">Fixed Pack Price (No Proration)</option>
+                <option value="REMAINING_VALUE_PERCENT">Remaining Value − Admin Discount % (Recommended)</option>
+                <option value="COUNT_SPLIT">Equal Count Split (Legacy)</option>
+              </select>
             </label>
           </div>
+
+          {config.combo_proration_mode !== "NONE" && (
+            <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/20 p-4 space-y-3">
+              <p className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                🧮 Existing-Owner Discount % &amp; Live Price Simulation
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {config.combo_proration_mode === "REMAINING_VALUE_PERCENT" && (
+                  <label className="block">
+                    <span className="text-xs text-slate-300">Admin Discount % on Remaining Items (0–100%)</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={config.combo_remaining_discount_percent}
+                      onChange={(e) =>
+                        onChange({
+                          ...config,
+                          combo_remaining_discount_percent: Math.min(100, Math.max(0, Number(e.target.value) || 0)),
+                        })
+                      }
+                      className="mt-1 w-full rounded border border-emerald-400/30 bg-black/50 px-3 py-2 text-sm text-emerald-200"
+                    />
+                  </label>
+                )}
+                <label className="block">
+                  <span className="text-xs text-slate-300">Minimum Price Floor in ₹ (Optional)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={config.combo_min_prorated_price}
+                    onChange={(e) => onChange({ ...config, combo_min_prorated_price: e.target.value })}
+                    className="mt-1 w-full rounded border border-white/10 bg-black/50 px-3 py-2 text-sm text-white"
+                  />
+                </label>
+              </div>
+
+              {selectedAssets.length >= 2 && config.combo_proration_mode === "REMAINING_VALUE_PERCENT" && (
+                <div className="rounded border border-white/10 bg-black/40 p-3 text-xs space-y-1.5">
+                  <p className="font-semibold text-slate-200">Live Price Preview for Customers:</p>
+                  <div className="flex justify-between text-slate-300">
+                    <span>New User (owns 0 items):</span>
+                    <span className="font-bold text-white">₹{sellingPrice.toFixed(2)} (saves ₹{savings.toFixed(2)})</span>
+                  </div>
+                  {selectedAssets.map((ownedItem) => {
+                    const ownedVal = getItemValue(ownedItem);
+                    const remVal = Math.max(0, totalValue - ownedVal);
+                    const pct = Math.min(100, Math.max(0, Number(config.combo_remaining_discount_percent) || 0));
+                    const disc = (remVal * pct) / 100;
+                    const floor = Number(config.combo_min_prorated_price || 0);
+                    const finalP = Math.min(remVal, Math.max(floor, remVal - disc));
+                    return (
+                      <div key={ownedItem.id} className="flex justify-between text-emerald-200">
+                        <span className="truncate pr-2">
+                          Already owns <strong>{ownedItem.title}</strong> (₹{ownedVal.toFixed(0)}):
+                        </span>
+                        <span className="shrink-0 font-bold">
+                          Pays ₹{finalP.toFixed(2)} ({pct}% off ₹{remVal.toFixed(0)})
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Schedule & Buyer Limit */}
           <div className="rounded-lg border border-amber-500/25 bg-amber-950/15 p-4 space-y-3">

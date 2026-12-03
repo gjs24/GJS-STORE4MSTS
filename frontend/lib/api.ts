@@ -145,7 +145,11 @@ export type Asset = {
   combo_include_board_templates?: boolean;
   combo_auto_grant_future_items?: boolean;
   combo_prorate_owned?: boolean;
+  combo_proration_mode?: "NONE" | "REMAINING_VALUE_PERCENT" | "COUNT_SPLIT";
+  combo_remaining_discount_percent?: number;
   combo_min_prorated_price?: string;
+  combo_unowned_value?: string;
+  combo_owned_value?: string;
   combo_max_buyers?: number;
   combo_starts_at?: string | null;
   combo_ends_at?: string | null;

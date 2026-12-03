@@ -123,14 +123,37 @@ export function ComboPackContents({ asset }: { asset: Asset }) {
         </div>
       )}
 
-      {prorationDiscount > 0 && !userOwnsPack && (
-        <div className="flex items-center gap-2 rounded-lg border border-emerald-500/35 bg-emerald-950/35 px-3.5 py-2.5 text-xs text-emerald-200">
-          <Sparkles size={15} className="shrink-0 text-emerald-400" />
-          <span>
-            <strong>Complete Your Pack Credit Applied:</strong> You already own {asset.combo_owned_count}{" "}
-            {asset.combo_owned_count === 1 ? "item" : "items"} — saving an extra{" "}
-            <strong>₹{prorationDiscount.toFixed(2)}</strong>!
-          </span>
+      {(prorationDiscount > 0 || (asset.combo_owned_count || 0) > 0) && !userOwnsPack && (
+        <div className="rounded-lg border border-emerald-500/35 bg-emerald-950/35 p-3.5 text-xs text-emerald-100 space-y-2">
+          <div className="flex items-center gap-2 font-bold text-emerald-200">
+            <Sparkles size={15} className="shrink-0 text-emerald-400" />
+            <span>Your Personalized Combo Price Breakdown</span>
+          </div>
+          <div className="grid gap-1 text-slate-200 border-t border-emerald-500/20 pt-2">
+            <div className="flex justify-between">
+              <span>Already Owned ({asset.combo_owned_count} {asset.combo_owned_count === 1 ? "item" : "items"}):</span>
+              <span className="font-semibold text-emerald-300">-₹{Number(asset.combo_owned_value || 0).toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Remaining Unowned Items Value:</span>
+              <span className="font-semibold text-white">₹{Number(asset.combo_unowned_value || 0).toFixed(2)}</span>
+            </div>
+            {prorationDiscount > 0 && (
+              <div className="flex justify-between">
+                <span>
+                  Existing-Owner Loyalty Discount
+                  {asset.combo_proration_mode === "REMAINING_VALUE_PERCENT" && asset.combo_remaining_discount_percent
+                    ? ` (${asset.combo_remaining_discount_percent}% OFF)`
+                    : ""}:
+                </span>
+                <span className="font-bold text-emerald-300">-₹{prorationDiscount.toFixed(2)}</span>
+              </div>
+            )}
+            <div className="flex justify-between border-t border-emerald-500/20 pt-1 text-sm font-black text-white">
+              <span>Final Price to Complete Pack:</span>
+              <span className="text-emerald-300">₹{asset.user_effective_price || asset.price}</span>
+            </div>
+          </div>
         </div>
       )}
 

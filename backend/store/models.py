@@ -241,6 +241,21 @@ class Asset(models.Model):
         default=False,
         help_text="Automatically deduct a proportional loyalty credit for bundled items the user already owns.",
     )
+    combo_proration_mode = models.CharField(
+        max_length=30,
+        choices=[
+            ("NONE", "Fixed Pack Price"),
+            ("REMAINING_VALUE_PERCENT", "Remaining Value - Admin Discount %"),
+            ("COUNT_SPLIT", "Equal Count Split (Legacy)"),
+        ],
+        default="NONE",
+        help_text="How pricing is adjusted when a customer already owns some items in this Combo Pack.",
+    )
+    combo_remaining_discount_percent = models.PositiveIntegerField(
+        default=0,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+        help_text="Discount percentage (0-100%) applied to the remaining unowned items when proration mode is REMAINING_VALUE_PERCENT.",
+    )
     combo_min_prorated_price = models.DecimalField(
         max_digits=10,
         decimal_places=2,
