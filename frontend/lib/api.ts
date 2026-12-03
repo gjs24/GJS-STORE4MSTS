@@ -17,7 +17,10 @@ export function normalizeImageUrl(url?: string | null): string {
   if (driveIdMatch?.[1]) {
     return `https://lh3.googleusercontent.com/d/${driveIdMatch[1]}`;
   }
-  return trimmed;
+  if (/^(https?:\/\/|\/(?!\/))/i.test(trimmed)) {
+    return trimmed;
+  }
+  return "";
 }
 
 export type Category = {

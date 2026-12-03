@@ -1,14 +1,19 @@
 from datetime import timedelta
+import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 import environ
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 env = environ.Env(DEBUG=(bool, False))
 environ.Env.read_env(BASE_DIR.parent / ".env")
 
+_IS_HOSTED_ENV = bool(os.environ.get("RENDER") or os.environ.get("RAILWAY_ENVIRONMENT"))
 SECRET_KEY = env("DJANGO_SECRET_KEY", default="dev-only-change-me")
-DEBUG = env.bool("DJANGO_DEBUG", default=True)
+DEBUG = env.bool("DJANGO_DEBUG", default=not _IS_HOSTED_ENV)
+if not DEBUG and SECRET_KEY == "dev-only-change-me":
+    raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set to a strong secret when DEBUG is False.")
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 
