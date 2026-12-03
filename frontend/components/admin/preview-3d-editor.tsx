@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Box, Eye, Plus, Trash2, Wand2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Box, Eye, Plus, Trash2, Wand2 } from "lucide-react";
 import type { Preview3DVariant } from "@/lib/api";
 import { Product3DViewer } from "@/components/product-3d-viewer";
 
@@ -52,6 +52,14 @@ export function Preview3DEditor({
 
   const removeVariant = (idx: number) => {
     onVariantsChange(variants.filter((_, i) => i !== idx));
+  };
+
+  const moveVariant = (idx: number, dir: -1 | 1) => {
+    const target = idx + dir;
+    if (target < 0 || target >= variants.length) return;
+    const next = [...variants];
+    [next[idx], next[target]] = [next[target], next[idx]];
+    onVariantsChange(next);
   };
 
   return (
@@ -118,14 +126,36 @@ export function Preview3DEditor({
                     className="rounded-lg border border-white/10 bg-black/40 p-3.5 space-y-3"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-cyan-300">Variant #{idx + 1}</span>
-                      <button
-                        type="button"
-                        onClick={() => removeVariant(idx)}
-                        className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-rose-400 hover:bg-rose-500/10"
-                      >
-                        <Trash2 size={13} /> Remove
-                      </button>
+                      <span className="text-xs font-bold text-cyan-300">
+                        Variant #{idx + 1} {idx === 0 ? "(Shown First)" : ""}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => moveVariant(idx, -1)}
+                          disabled={idx === 0}
+                          title="Move Up"
+                          className="inline-flex items-center gap-1 rounded border border-white/10 bg-white/5 px-2 py-1 text-xs text-slate-300 hover:bg-white/10 disabled:opacity-30"
+                        >
+                          <ArrowUp size={13} /> Up
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveVariant(idx, 1)}
+                          disabled={idx === variants.length - 1}
+                          title="Move Down"
+                          className="inline-flex items-center gap-1 rounded border border-white/10 bg-white/5 px-2 py-1 text-xs text-slate-300 hover:bg-white/10 disabled:opacity-30"
+                        >
+                          <ArrowDown size={13} /> Down
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeVariant(idx)}
+                          className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-rose-400 hover:bg-rose-500/10"
+                        >
+                          <Trash2 size={13} /> Remove
+                        </button>
+                      </div>
                     </div>
 
                     <div className="grid gap-3 sm:grid-cols-2">
