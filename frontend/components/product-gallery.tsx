@@ -271,9 +271,11 @@ export function ProductGallery({ asset }: { asset: Asset }) {
           <span className="rounded border border-white/15 bg-black/80 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-200 backdrop-blur-md shadow-md">
             {asset.simulator_type.replace("_", " ")}
           </span>
-          <span className="rounded border border-white/15 bg-black/80 px-2 py-0.5 text-[11px] font-semibold text-slate-300 backdrop-blur-md shadow-md">
-            {asset.file_size}
-          </span>
+          {!asset.is_combo_pack && asset.file_size ? (
+            <span className="rounded border border-white/15 bg-black/80 px-2 py-0.5 text-[11px] font-semibold text-slate-300 backdrop-blur-md shadow-md">
+              {asset.file_size}
+            </span>
+          ) : null}
           <span className="rounded bg-rail-red px-2 py-0.5 text-[11px] font-extrabold text-white shadow-md">
             {asset.is_upcoming ? "Coming soon" : asset.is_free ? "Free Download" : `₹${asset.price}`}
           </span>

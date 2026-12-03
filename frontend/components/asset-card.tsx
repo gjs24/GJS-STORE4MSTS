@@ -192,10 +192,16 @@ export function AssetCard({
         </div>
 
         <div className="flex items-center justify-between text-[11px] text-slate-400">
-          <span className="flex items-center gap-1">
-            <Download size={13} className="text-slate-400 group-hover:text-rail-amber transition-colors" />
-            <span>{asset.download_count} downloads</span>
-          </span>
+          {asset.is_combo_pack ? (
+            <span className="text-indigo-300 font-medium">
+              {asset.combo_items_summary?.length || asset.combo_items?.length || 0} items included
+            </span>
+          ) : (
+            <span className="flex items-center gap-1">
+              <Download size={13} className="text-slate-400 group-hover:text-rail-amber transition-colors" />
+              <span>{asset.download_count} downloads</span>
+            </span>
+          )}
 
           <span className="inline-flex items-center gap-0.5 font-semibold text-slate-300 group-hover:text-white transition-colors">
             Details

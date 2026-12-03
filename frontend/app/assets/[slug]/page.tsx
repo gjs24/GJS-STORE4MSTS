@@ -110,7 +110,9 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ sl
           </div>
           <div className="mt-5 flex flex-wrap gap-3 text-sm">
             <span className="rounded border border-white/10 px-3 py-2">{asset.simulator_type.replace("_", " ")}</span>
-            <span className="rounded border border-white/10 px-3 py-2">{asset.file_size}</span>
+            {!asset.is_combo_pack && asset.file_size ? (
+              <span className="rounded border border-white/10 px-3 py-2">{asset.file_size}</span>
+            ) : null}
             {Number(asset.average_rating) > 0 ? (
               <span className="inline-flex items-center gap-1.5 rounded border border-white/10 px-3 py-2 text-white">
                 <Star className="fill-rail-amber text-rail-amber" size={16} />
@@ -125,7 +127,13 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ sl
                 <span>No reviews yet</span>
               </span>
             )}
-            <span className="rounded border border-white/10 px-3 py-2"><HardDriveDownload className="inline text-rail-amber" size={16} /> {asset.download_count} downloads</span>
+            {!asset.is_combo_pack ? (
+              <span className="rounded border border-white/10 px-3 py-2"><HardDriveDownload className="inline text-rail-amber" size={16} /> {asset.download_count} downloads</span>
+            ) : (
+              <span className="rounded border border-indigo-400/30 bg-indigo-500/10 px-3 py-2 text-indigo-200 font-medium">
+                {asset.combo_items_summary?.length || asset.combo_items?.length || 0} products included
+              </span>
+            )}
           </div>
           {asset.is_upcoming ? (
             asset.prebooking_enabled ? (
