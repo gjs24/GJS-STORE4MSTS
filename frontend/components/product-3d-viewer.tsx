@@ -12,12 +12,14 @@ const PANNELLUM_CSS_SRC =
   "https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css";
 
 const CAMERA_PRESETS = [
-  { label: "3/4 View", orbit: "42deg 74deg 105%", target: "auto" },
-  { label: "Front Nose", orbit: "0deg 82deg 95%", target: "auto" },
-  { label: "Side Profile", orbit: "90deg 82deg 115%", target: "auto" },
-  { label: "Roof / Panto", orbit: "25deg 35deg 110%", target: "auto" },
-  { label: "Bogie / Low", orbit: "55deg 98deg 90%", target: "auto" },
-  { label: "Inside Cabin", orbit: "0deg 88deg 0.4m", target: "interior" },
+  { label: "3/4 View", orbit: "42deg 74deg 105%", target: "auto", fov: "38deg", isInterior: false },
+  { label: "Front Nose", orbit: "0deg 82deg 95%", target: "auto", fov: "38deg", isInterior: false },
+  { label: "Side Profile", orbit: "90deg 82deg 115%", target: "auto", fov: "38deg", isInterior: false },
+  { label: "Roof / Panto", orbit: "25deg 35deg 110%", target: "auto", fov: "40deg", isInterior: false },
+  { label: "Bogie / Low", orbit: "55deg 98deg 90%", target: "auto", fov: "38deg", isInterior: false },
+  { label: "Inside Cabin", orbit: "0deg 88deg 0.05m", target: "interior", fov: "68deg", isInterior: true },
+  { label: "Cabin Front", orbit: "180deg 88deg 0.05m", target: "0m 1.5m 4m", fov: "68deg", isInterior: true },
+  { label: "Cabin Rear", orbit: "0deg 88deg 0.05m", target: "0m 1.5m -4m", fov: "68deg", isInterior: true },
 ];
 
 interface Product3DViewerProps {
@@ -40,6 +42,8 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
   const [nightMode, setNightMode] = useState(false);
   const [cameraOrbit, setCameraOrbit] = useState(validVariants[0]?.camera_orbit || "42deg 74deg 105%");
   const [cameraTarget, setCameraTarget] = useState("auto");
+  const [fieldOfView, setFieldOfView] = useState("38deg");
+  const [isInteriorView, setIsInteriorView] = useState(false);
   const [scriptLoaded, setScriptLoaded] = useState(false);
   const [pannellumReady, setPannellumReady] = useState(false);
 
@@ -175,6 +179,34 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
         </div>
 
         <div className="flex items-center gap-1.5">
+          {!isTurntable && !isPanorama && (
+            <button
+              type="button"
+              onClick={() => {
+                if (isInteriorView) {
+                  setIsInteriorView(false);
+                  setCameraTarget("auto");
+                  setCameraOrbit(activeVariant.camera_orbit || "42deg 74deg 105%");
+                  setFieldOfView("38deg");
+                  setAutoRotate(true);
+                } else {
+                  setIsInteriorView(true);
+                  setCameraTarget(activeVariant.interior_target || "0m 1.5m 0m");
+                  setCameraOrbit("0deg 88deg 0.05m");
+                  setFieldOfView("68deg");
+                  setAutoRotate(false);
+                }
+              }}
+              className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-bold border transition ${
+                isInteriorView
+                  ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
+                  : "border-cyan-400/40 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25"
+              }`}
+              title="Switch between Exterior and Inside Cabin 3D view"
+            >
+              <span>{isInteriorView ? "🚆 Exterior" : "💺 Go Inside"}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setAutoRotate((v) => !v)}
@@ -287,7 +319,10 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
             exposure={nightMode ? "0.55" : "1.05"}
             camera-orbit={cameraOrbit}
             camera-target={cameraTarget}
-            min-camera-orbit="auto auto 0.2m"
+            field-of-view={fieldOfView}
+            min-camera-orbit="auto auto 0.01m"
+            max-field-of-view="85deg"
+            interpolation-decay="120"
             touch-action="pan-y"
             style={{ width: "100%", height: "100%", backgroundColor: "transparent" }}
           />
@@ -311,13 +346,20 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
               type="button"
               onClick={() => {
                 setCameraOrbit(preset.orbit);
+                setFieldOfView(preset.fov);
+                setIsInteriorView(preset.isInterior);
+                if (preset.isInterior) setAutoRotate(false);
                 setCameraTarget(
                   preset.target === "interior"
                     ? activeVariant.interior_target || "0m 1.5m 0m"
-                    : "auto"
+                    : preset.target
                 );
               }}
-              className="shrink-0 rounded border border-white/10 bg-white/5 hover:bg-white/15 px-2 py-0.5 text-[10px] font-medium text-slate-200 transition"
+              className={`shrink-0 rounded border px-2 py-0.5 text-[10px] font-medium transition ${
+                preset.isInterior
+                  ? "border-emerald-500/30 bg-emerald-950/40 text-emerald-200 hover:bg-emerald-900/50"
+                  : "border-white/10 bg-white/5 text-slate-200 hover:bg-white/15"
+              }`}
             >
               {preset.label}
             </button>
