@@ -10,7 +10,7 @@ import { PriceDisplay } from "@/components/price-display";
 import { ProductGallery } from "@/components/product-gallery";
 import { ProductSpecifications } from "@/components/product-specifications";
 import { ReviewSection } from "@/components/review-section";
-import { API_URL, Asset, fallbackAssets, formatVersion } from "@/lib/api";
+import { API_URL, Asset, fallbackAssets, formatVersion, getSiteSettings } from "@/lib/api";
 
 async function getAsset(slug: string): Promise<Asset> {
   try {
@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function AssetDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const asset = await getAsset(slug);
+  const [asset, siteSettings] = await Promise.all([getAsset(slug), getSiteSettings()]);
   const showDeal = Boolean(
     asset.deal_is_open &&
       !asset.is_upcoming &&
@@ -61,7 +61,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ sl
     <section className="rail-grid min-h-screen px-4 py-10">
       <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-start">
         <div className="w-full min-w-0">
-          <ProductGallery asset={asset} />
+          <ProductGallery asset={asset} enable3dViewer={Boolean(siteSettings.enable_3d_viewer)} />
         </div>
         <div className="w-full min-w-0">
           <p className="text-sm font-semibold uppercase tracking-wide text-rail-amber">

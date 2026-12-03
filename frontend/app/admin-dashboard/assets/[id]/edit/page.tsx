@@ -12,8 +12,9 @@ import {
   comboConfigFromAsset,
   type ComboPackConfig,
 } from "@/components/admin/combo-pack-builder";
+import { Preview3DEditor, appendPreview3DFormData } from "@/components/admin/preview-3d-editor";
+import { fallbackCategories, type Asset, type Category, type Preview3DVariant } from "@/lib/api";
 import { adminGet, adminGetRequired, adminPatchForm, formatDateTimeLocal, toIsoDateTimeOrEmpty, type AdminNotifyRequest } from "@/lib/admin-api";
-import { fallbackCategories, type Asset, type Category } from "@/lib/api";
 import type { DownloadLog } from "@/lib/store-api";
 
 type EditableAsset = Asset & {
@@ -66,6 +67,8 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
   const [hasPaidUpdate, setHasPaidUpdate] = useState<boolean>(false);
   const [updatePrice, setUpdatePrice] = useState<string>("10.00");
   const [comboConfig, setComboConfig] = useState<ComboPackConfig>(DEFAULT_COMBO_PACK_CONFIG);
+  const [has3dPreview, setHas3dPreview] = useState(false);
+  const [preview3dModels, setPreview3dModels] = useState<Preview3DVariant[]>([]);
   const [paidUpdateVersion, setPaidUpdateVersion] = useState<string>("");
   const [updateNotes, setUpdateNotes] = useState<string>("");
   const [distributionStopped, setDistributionStopped] = useState<boolean>(false);
@@ -123,6 +126,8 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
             data.festival_price !== null && data.festival_price !== undefined ? String(data.festival_price) : ""
           );
           setComboConfig(comboConfigFromAsset(data));
+          setHas3dPreview(Boolean(data.has_3d_preview));
+          setPreview3dModels(Array.isArray(data.preview_3d_models) ? data.preview_3d_models : []);
           setMessage("");
         })
         .catch((error) => {
@@ -208,6 +213,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
     formData.set("distribution_stop_downloads", String(distributionStopDownloads));
     formData.set("festival_price", !isFree && festivalPrice.trim() !== "" ? festivalPrice.trim() : "");
     appendComboPackFormData(formData, comboConfig);
+    appendPreview3DFormData(formData, has3dPreview, preview3dModels);
 
     if (file instanceof File && file.size === 0) {
       formData.delete("download_file");
@@ -1092,6 +1098,13 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
           boardTemplates={boardTemplates}
           currentAssetId={asset.id}
           sellingPrice={isFree ? 0 : Number(asset.price || 0)}
+        />
+        <Preview3DEditor
+          enabled={has3dPreview}
+          onEnabledChange={setHas3dPreview}
+          variants={preview3dModels}
+          onVariantsChange={setPreview3dModels}
+          productTitle={asset.title}
         />
         <label className="block md:col-span-2">
           <span className="text-sm text-slate-300">Replace ZIP file</span>

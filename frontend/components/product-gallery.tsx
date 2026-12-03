@@ -3,8 +3,9 @@
 import Image from "next/image";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, Expand, Play, TrainFront, X } from "lucide-react";
-import { normalizeImageUrl, type Asset } from "@/lib/api";
+import { Box, ChevronLeft, ChevronRight, Expand, Images, Play, TrainFront, X } from "lucide-react";
+import { getStoredUser, normalizeImageUrl, type Asset } from "@/lib/api";
+import { Product3DViewer } from "@/components/product-3d-viewer";
 
 type GalleryItem = {
   id: string | number;
@@ -24,14 +25,30 @@ function getYouTubeEmbedUrl(url: string) {
   }
 }
 
-export function ProductGallery({ asset }: { asset: Asset }) {
+export function ProductGallery({
+  asset,
+  enable3dViewer = false,
+}: {
+  asset: Asset;
+  enable3dViewer?: boolean;
+}) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [viewMode, setViewMode] = useState<"media" | "3d">("media");
+  const [isStaff, setIsStaff] = useState(false);
 
   useEffect(() => {
     setMounted(true);
+    setIsStaff(Boolean(getStoredUser()?.is_staff));
   }, []);
+
+  const has3dModels = Boolean(
+    asset.has_3d_preview &&
+      Array.isArray(asset.preview_3d_models) &&
+      asset.preview_3d_models.length > 0 &&
+      (enable3dViewer || isStaff)
+  );
 
   // Collect all gallery items (thumbnail, gallery images, video URLs)
   const items: GalleryItem[] = useMemo(() => {
@@ -172,6 +189,44 @@ export function ProductGallery({ asset }: { asset: Asset }) {
 
   return (
     <div className="w-full min-w-0 max-w-full space-y-3">
+      {has3dModels && (
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setViewMode("media")}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+              viewMode === "media"
+                ? "border-rail-amber bg-rail-amber text-black"
+                : "border-white/15 bg-white/5 text-slate-300 hover:text-white"
+            }`}
+          >
+            <Images size={14} />
+            <span>Screenshots &amp; Video</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("3d")}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+              viewMode === "3d"
+                ? "border-cyan-400 bg-cyan-500 text-black shadow-md shadow-cyan-950/30"
+                : "border-cyan-500/35 bg-cyan-950/30 text-cyan-200 hover:bg-cyan-900/40"
+            }`}
+          >
+            <Box size={14} />
+            <span>Interactive 3D View ({asset.preview_3d_models?.length})</span>
+            {!enable3dViewer && isStaff ? (
+              <span className="ml-1 rounded bg-black/30 px-1.5 py-0.5 text-[9px] uppercase">Staff Preview</span>
+            ) : null}
+          </button>
+        </div>
+      )}
+
+      {viewMode === "3d" && has3dModels ? (
+        <div className="aspect-video max-h-[420px] w-full">
+          <Product3DViewer variants={asset.preview_3d_models || []} title={asset.title} />
+        </div>
+      ) : (
+      <>
       {/* Main Showcase Stage */}
       <div className="group relative aspect-video max-h-[420px] w-full overflow-hidden rounded-xl border border-white/10 bg-black/90 shadow-xl transition-all duration-300">
         {isVideo ? (
@@ -329,6 +384,8 @@ export function ProductGallery({ asset }: { asset: Asset }) {
           </div>
         </div>
       ) : null}
+      </>
+      )}
 
       {/* Fullscreen Lightbox Modal (portaled to body to stay locked to viewport) */}
       {mounted && lightboxOpen && !isVideo

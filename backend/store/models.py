@@ -312,6 +312,15 @@ class Asset(models.Model):
         validators=[MinValueValidator(Decimal("0.00"))],
         help_text="Optional special selling price (INR) for qualifying existing buyers while new users pay the standard price.",
     )
+    has_3d_preview = models.BooleanField(
+        default=False,
+        help_text="Enable interactive 3D / 360° preview for this product.",
+    )
+    preview_3d_models = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="List of 3D (.glb) or 360° turntable variants for interactive product exploration.",
+    )
     download_count = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -906,6 +915,10 @@ class SiteSetting(models.Model):
     board_studio_enabled = models.BooleanField(
         default=True,
         help_text="Toggle public visibility of Railway Board Studio on the website"
+    )
+    enable_3d_viewer = models.BooleanField(
+        default=False,
+        help_text="Global switch to show interactive 3D / 360° previews to public visitors."
     )
     # Festival & Anniversary Theme Settings
     festival_theme_enabled = models.BooleanField(default=False)

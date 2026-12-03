@@ -492,6 +492,8 @@ class AssetListSerializer(serializers.ModelSerializer):
             "combo_savings_amount",
             "combo_proration_discount",
             "combo_owned_count",
+            "has_3d_preview",
+            "preview_3d_models",
             "user_owns_base",
             "user_requires_update",
             "download_count",
@@ -1014,6 +1016,17 @@ class AssetWriteSerializer(serializers.ModelSerializer):
             if copied is not None:
                 data = copied
 
+        # Parse JSON string for preview_3d_models if submitted via FormData
+        if hasattr(data, "get") and "preview_3d_models" in data and isinstance(data.get("preview_3d_models"), str):
+            import json
+            raw_3d = data.get("preview_3d_models", "").strip()
+            data = data.copy()
+            try:
+                parsed_3d = json.loads(raw_3d) if raw_3d else []
+                data["preview_3d_models"] = json.dumps(parsed_3d) if hasattr(data, "setlist") else parsed_3d
+            except Exception:
+                pass
+
         # Convert empty strings for datetime fields to None
         for dt_field in (
             "release_date",
@@ -1441,6 +1454,7 @@ class SiteSettingSerializer(serializers.ModelSerializer):
             "desktop_app_version",
             "desktop_app_enabled",
             "board_studio_enabled",
+            "enable_3d_viewer",
             "festival_theme_enabled",
             "festival_theme_type",
             "festival_title",

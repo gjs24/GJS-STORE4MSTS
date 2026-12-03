@@ -11,8 +11,9 @@ import {
   appendComboPackFormData,
   type ComboPackConfig,
 } from "@/components/admin/combo-pack-builder";
+import { Preview3DEditor, appendPreview3DFormData } from "@/components/admin/preview-3d-editor";
+import { fallbackCategories, type Asset, type Category, type Preview3DVariant } from "@/lib/api";
 import { adminGet, adminPostForm, toIsoDateTimeOrEmpty } from "@/lib/admin-api";
-import { fallbackCategories, type Asset, type Category } from "@/lib/api";
 
 type CreatedAsset = {
   id: number;
@@ -63,6 +64,8 @@ export default function CreateAssetPage() {
   const [festivalPrice, setFestivalPrice] = useState<string>("");
   const [comboConfig, setComboConfig] = useState<ComboPackConfig>(DEFAULT_COMBO_PACK_CONFIG);
   const [sellingPriceInput, setSellingPriceInput] = useState<string>("99.00");
+  const [has3dPreview, setHas3dPreview] = useState(false);
+  const [preview3dModels, setPreview3dModels] = useState<Preview3DVariant[]>([]);
 
   useEffect(() => {
     adminGet<Category[]>("/admin/categories/", fallbackCategories).then(setCategories);
@@ -120,6 +123,7 @@ export default function CreateAssetPage() {
       formData.set("distribution_stop_downloads", String(distributionStopDownloads));
       formData.set("festival_price", !isFree && festivalPrice.trim() !== "" ? festivalPrice.trim() : "");
       appendComboPackFormData(formData, comboConfig);
+      appendPreview3DFormData(formData, has3dPreview, preview3dModels);
       formData.set("prebooking_downloads_unlocked", String(prebookingDownloadsUnlocked));
       formData.set("prebooking_slots", String(prebookingSlots || 0));
       formData.delete("early_access_required_assets");
@@ -918,6 +922,12 @@ export default function CreateAssetPage() {
           availableAssets={availableAssets}
           boardTemplates={boardTemplates}
           sellingPrice={isFree ? 0 : Number(sellingPriceInput || 0)}
+        />
+        <Preview3DEditor
+          enabled={has3dPreview}
+          onEnabledChange={setHas3dPreview}
+          variants={preview3dModels}
+          onVariantsChange={setPreview3dModels}
         />
         <label className="block md:col-span-2">
           <span className="text-sm text-slate-300">Asset ZIP file</span>

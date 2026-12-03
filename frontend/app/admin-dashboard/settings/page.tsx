@@ -583,6 +583,37 @@ export default function AdminSettingsPage() {
           </label>
         </div>
 
+        {/* Interactive 3D / 360° Preview Viewer Switch */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-cyan-500/25 bg-black/40 p-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold text-white">Interactive 3D / 360° Product Viewer</span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                  siteForm.enable_3d_viewer
+                    ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                    : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                }`}
+              >
+                {siteForm.enable_3d_viewer ? "Public (Enabled)" : "Admin Preview Only (Disabled for Public)"}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-slate-400">
+              When disabled, public visitors only see screenshots &amp; videos while Staff/Admin can still test 3D coach variants on product pages. Enable when ready to show 3D View to everyone.
+            </p>
+          </div>
+
+          <label className="relative inline-flex cursor-pointer items-center">
+            <input
+              type="checkbox"
+              checked={Boolean(siteForm.enable_3d_viewer)}
+              onChange={(e) => updateSiteForm("enable_3d_viewer", e.target.checked)}
+              className="peer sr-only"
+            />
+            <div className="h-6 w-11 rounded-full bg-neutral-800 peer-focus:outline-none peer-checked:bg-cyan-500 after:absolute after:top-[2px] after:left-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white"></div>
+          </label>
+        </div>
+
         {/* Special Access Announcement Email (Common Template) */}
         <div className="border-t border-white/10 pt-6">
           <div className="flex flex-wrap items-center justify-between gap-2">

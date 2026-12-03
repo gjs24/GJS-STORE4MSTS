@@ -29,6 +29,16 @@ export type Category = {
   asset_count?: number;
 };
 
+export type Preview3DVariant = {
+  id: string;
+  label: string;
+  mode?: "glb" | "turntable";
+  glb_url?: string;
+  poster_url?: string;
+  camera_orbit?: string;
+  turntable_frames?: string[];
+};
+
 export type Asset = {
   id: number;
   title: string;
@@ -181,6 +191,8 @@ export type Asset = {
   combo_savings_amount?: string;
   combo_proration_discount?: string;
   combo_owned_count?: number;
+  has_3d_preview?: boolean;
+  preview_3d_models?: Preview3DVariant[];
   created_at?: string;
   images?: Array<{ id: number; image?: string | null; alt_text: string; sort_order: number }>;
   updates?: Array<{ id: number; version: string; changelog: string; created_at: string }>;
@@ -256,6 +268,7 @@ export type SiteSettings = {
   desktop_app_version?: string;
   desktop_app_enabled?: boolean;
   board_studio_enabled?: boolean;
+  enable_3d_viewer?: boolean;
   festival_theme_enabled?: boolean;
   festival_theme_type?: "ANNIVERSARY" | "DIWALI" | "PONGAL" | "CHRISTMAS" | "NEW_YEAR" | "INDEPENDENCE_DAY" | "CUSTOM";
   festival_title?: string;
@@ -312,6 +325,7 @@ export const fallbackSiteSettings: SiteSettings = {
   desktop_app_version: "1.0.0",
   desktop_app_enabled: false,
   board_studio_enabled: true,
+  enable_3d_viewer: false,
   festival_theme_enabled: false,
   festival_theme_type: "ANNIVERSARY",
   festival_title: "🎉 Celebrating 1 Year of MSTS-GJS Production Store!",
