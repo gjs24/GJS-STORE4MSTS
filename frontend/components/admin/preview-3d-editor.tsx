@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Box, Eye, Plus, Trash2 } from "lucide-react";
+import { Box, Eye, Plus, Trash2, Wand2 } from "lucide-react";
 import type { Preview3DVariant } from "@/lib/api";
 import { Product3DViewer } from "@/components/product-3d-viewer";
 
@@ -205,25 +205,30 @@ export function Preview3DEditor({
                         />
                       </label>
                     ) : (
-                      <label className="block">
-                        <span className="text-xs text-slate-300">
-                          360° Frame Image URLs (one URL per line, in spin order)
-                        </span>
-                        <textarea
-                          rows={3}
-                          value={(variant.turntable_frames || []).join("\n")}
-                          onChange={(e) =>
-                            updateVariant(idx, {
-                              turntable_frames: e.target.value
-                                .split(/\r?\n/)
-                                .map((u) => u.trim())
-                                .filter(Boolean),
-                            })
-                          }
-                          placeholder={"https://.../angle_01.png\nhttps://.../angle_02.png"}
-                          className="mt-1 w-full rounded border border-white/10 bg-black/50 px-3 py-2 font-mono text-xs text-white"
+                      <div className="space-y-2.5">
+                        <TurntableFrameGenerator
+                          onGenerate={(urls) => updateVariant(idx, { turntable_frames: urls })}
                         />
-                      </label>
+                        <label className="block">
+                          <span className="text-xs text-slate-300">
+                            360° Frame Image URLs ({(variant.turntable_frames || []).length} frames, one URL per line)
+                          </span>
+                          <textarea
+                            rows={3}
+                            value={(variant.turntable_frames || []).join("\n")}
+                            onChange={(e) =>
+                              updateVariant(idx, {
+                                turntable_frames: e.target.value
+                                  .split(/\r?\n/)
+                                  .map((u) => u.trim())
+                                  .filter(Boolean),
+                              })
+                            }
+                            placeholder={"https://.../0000.jpg\nhttps://.../0001.jpg"}
+                            className="mt-1 w-full rounded border border-white/10 bg-black/50 px-3 py-2 font-mono text-xs text-white"
+                          />
+                        </label>
+                      </div>
                     )}
                   </div>
                 );
@@ -232,6 +237,99 @@ export function Preview3DEditor({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+function TurntableFrameGenerator({ onGenerate }: { onGenerate: (urls: string[]) => void }) {
+  const [baseUrl, setBaseUrl] = useState("");
+  const [startFrame, setStartFrame] = useState(0);
+  const [endFrame, setEndFrame] = useState(30);
+  const [padDigits, setPadDigits] = useState(4);
+  const [ext, setExt] = useState(".jpg");
+
+  const handleGenerate = () => {
+    const cleanBase = baseUrl.trim().replace(/\/+$/, "");
+    if (!cleanBase) return;
+    const lo = Math.max(0, Math.min(startFrame, endFrame));
+    const hi = Math.min(lo + 120, Math.max(startFrame, endFrame));
+    const cleanExt = ext.startsWith(".") ? ext : `.${ext}`;
+    const urls: string[] = [];
+    for (let i = lo; i <= hi; i++) {
+      urls.push(`${cleanBase}/${String(i).padStart(padDigits, "0")}${cleanExt}`);
+    }
+    onGenerate(urls);
+  };
+
+  return (
+    <div className="rounded-lg border border-cyan-500/25 bg-cyan-950/20 p-2.5 space-y-2">
+      <p className="text-[11px] font-semibold text-cyan-200 flex items-center gap-1.5">
+        <Wand2 size={12} className="text-cyan-400" />
+        <span>Auto-Fill Numbered Frame URLs (e.g. 0000.jpg – 0030.jpg)</span>
+      </p>
+      <div className="grid gap-2 sm:grid-cols-6 items-end">
+        <label className="block sm:col-span-2">
+          <span className="text-[11px] text-slate-400">Base Folder URL</span>
+          <input
+            type="url"
+            value={baseUrl}
+            onChange={(e) => setBaseUrl(e.target.value)}
+            placeholder="https://cdn.jsdelivr.net/gh/.../vb-ro/"
+            className="mt-0.5 w-full rounded border border-white/10 bg-black/50 px-2.5 py-1.5 text-xs text-white"
+          />
+        </label>
+        <label className="block">
+          <span className="text-[11px] text-slate-400">Start</span>
+          <input
+            type="number"
+            min={0}
+            value={startFrame}
+            onChange={(e) => setStartFrame(Number(e.target.value) || 0)}
+            className="mt-0.5 w-full rounded border border-white/10 bg-black/50 px-2 py-1.5 text-xs text-white"
+          />
+        </label>
+        <label className="block">
+          <span className="text-[11px] text-slate-400">End</span>
+          <input
+            type="number"
+            min={0}
+            value={endFrame}
+            onChange={(e) => setEndFrame(Number(e.target.value) || 0)}
+            className="mt-0.5 w-full rounded border border-white/10 bg-black/50 px-2 py-1.5 text-xs text-white"
+          />
+        </label>
+        <label className="block">
+          <span className="text-[11px] text-slate-400">Digits / Ext</span>
+          <div className="mt-0.5 flex gap-1">
+            <input
+              type="number"
+              min={1}
+              max={6}
+              value={padDigits}
+              onChange={(e) => setPadDigits(Math.max(1, Math.min(6, Number(e.target.value) || 4)))}
+              title="Zero-pad digits (e.g. 4 for 0000)"
+              className="w-12 rounded border border-white/10 bg-black/50 px-2 py-1.5 text-xs text-white"
+            />
+            <select
+              value={ext}
+              onChange={(e) => setExt(e.target.value)}
+              className="w-full rounded border border-white/10 bg-black/50 px-1.5 py-1.5 text-xs text-white"
+            >
+              <option value=".jpg">.jpg</option>
+              <option value=".png">.png</option>
+              <option value=".webp">.webp</option>
+            </select>
+          </div>
+        </label>
+        <button
+          type="button"
+          onClick={handleGenerate}
+          disabled={!baseUrl.trim()}
+          className="inline-flex items-center justify-center gap-1 rounded bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 px-2.5 py-1.5 text-xs font-bold text-white transition"
+        >
+          <Wand2 size={12} /> Generate
+        </button>
+      </div>
     </div>
   );
 }
