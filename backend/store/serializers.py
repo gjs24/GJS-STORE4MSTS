@@ -235,11 +235,17 @@ class VerifyOTPSerializer(serializers.Serializer):
 
 
 class CategorySerializer(serializers.ModelSerializer):
-    asset_count = serializers.IntegerField(read_only=True, default=0)
+    asset_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Category
         fields = ["id", "name", "slug", "description", "icon", "is_active", "asset_count"]
+
+    def get_asset_count(self, obj):
+        base_count = int(getattr(obj, "asset_count", 0) or 0)
+        if obj.slug == "nameboard":
+            return base_count + BoardTemplate.objects.filter(published=True).count()
+        return base_count
 
 
 class AssetImageSerializer(serializers.ModelSerializer):

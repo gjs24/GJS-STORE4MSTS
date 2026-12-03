@@ -269,11 +269,13 @@ export function MarketplaceFilters({ categories, initialParams, totalCount }: Ma
   // Dropdown options configurations
   const categoryOptions: DropdownOption[] = [
     { value: "", label: "All Categories" },
-    ...categories.map((cat) => ({
-      value: cat.slug,
-      label: cat.name,
-      badge: cat.asset_count ? `${cat.asset_count}` : undefined,
-    })),
+    ...categories
+      .filter((cat) => Number(cat.asset_count || 0) > 0 || cat.slug === currentCategory)
+      .map((cat) => ({
+        value: cat.slug,
+        label: cat.name,
+        badge: cat.asset_count ? `${cat.asset_count}` : undefined,
+      })),
   ];
 
   const simulatorOptions: DropdownOption[] = [

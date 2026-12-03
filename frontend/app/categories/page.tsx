@@ -43,7 +43,8 @@ function getCategoryIcon(slug: string) {
 }
 
 export default async function CategoriesPage() {
-  const categories = await getCategories();
+  const allCategories = await getCategories();
+  const categories = allCategories.filter((c) => Number(c.asset_count || 0) > 0);
 
   return (
     <PageShell title="Asset Categories" eyebrow="Browse the depot">

@@ -1,11 +1,23 @@
 import { AssetCard } from "@/components/asset-card";
 import { PageShell } from "@/components/page-shell";
 import { MarketplaceFilters } from "@/components/marketplace-filters";
-import { getAssets, getCategories } from "@/lib/api";
+import { apiGetFresh, getAssets, getCategories } from "@/lib/api";
 import Link from "next/link";
-import { RotateCcw, Sparkles, TrainFront } from "lucide-react";
+import { ArrowRight, LayoutTemplate, RotateCcw, Sparkles, TrainFront } from "lucide-react";
 
 type AssetsSearchParams = Record<string, string | string[] | undefined>;
+
+type PublicBoardTemplate = {
+  id: string;
+  name: string;
+  category?: string;
+  description?: string;
+  is_paid?: boolean;
+  price?: string | number;
+  base_width?: number;
+  base_height?: number;
+  target_texture_name?: string;
+};
 
 function firstParam(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -18,7 +30,28 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
     const value = firstParam(params[key]);
     if (value) query.set(key, value);
   });
-  const [assets, categories] = await Promise.all([getAssets(`/assets/?${query}`), getCategories()]);
+  const selectedCategory = firstParam(params.category) || "";
+  const isNameboardCategory = selectedCategory === "nameboard" || selectedCategory === "nameboards";
+  const searchStr = (firstParam(params.search) || "").trim().toLowerCase();
+
+  const [assets, categories, rawTemplates] = await Promise.all([
+    getAssets(`/assets/?${query}`),
+    getCategories(),
+    isNameboardCategory
+      ? apiGetFresh<PublicBoardTemplate[]>("/board-templates/").catch(() => [])
+      : Promise.resolve([] as PublicBoardTemplate[]),
+  ]);
+
+  const boardTemplates = (Array.isArray(rawTemplates) ? rawTemplates : []).filter((tpl) => {
+    if (!searchStr) return true;
+    return (
+      tpl.name.toLowerCase().includes(searchStr) ||
+      (tpl.description || "").toLowerCase().includes(searchStr) ||
+      (tpl.target_texture_name || "").toLowerCase().includes(searchStr)
+    );
+  });
+
+  const totalFound = assets.length + boardTemplates.length;
   const hasFilters = query.size > 0;
 
   return (
@@ -35,7 +68,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
           upcoming: firstParam(params.upcoming),
           deal: firstParam(params.deal),
         }}
-        totalCount={assets.length}
+        totalCount={totalFound}
       />
 
       {/* Results Header */}
@@ -43,7 +76,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
         <p className="flex items-center gap-2">
           <Sparkles size={16} className="text-rail-amber" />
           <span>
-            <strong className="text-white">{assets.length}</strong> asset{assets.length === 1 ? "" : "s"} found. All paid assets priced in Indian Rupees (INR).
+            <strong className="text-white">{totalFound}</strong> {isNameboardCategory && assets.length === 0 ? "nameboard" : "asset"}{totalFound === 1 ? "" : "s"} found. All paid items priced in Indian Rupees (INR).
           </span>
         </p>
 
@@ -58,6 +91,53 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
         )}
       </div>
 
+      {/* Nameboard Templates Grid when Nameboard category is selected */}
+      {boardTemplates.length > 0 && (
+        <div className="mb-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {boardTemplates.map((tpl) => (
+            <Link
+              key={tpl.id}
+              href={`/board-studio?template=${encodeURIComponent(tpl.id)}`}
+              className="group flex flex-col justify-between rounded-xl border border-amber-500/30 bg-gradient-to-b from-[#131d31]/85 via-rail-navy/60 to-rail-black/95 p-5 shadow-lg transition-all duration-300 hover:-translate-y-1 hover:border-rail-amber/60"
+            >
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                    <LayoutTemplate size={12} />
+                    {tpl.category || "LED Nameboard"}
+                  </span>
+                  <span className="rounded bg-black/60 border border-white/10 px-2 py-0.5 text-[11px] font-mono text-slate-300">
+                    {tpl.base_width || 1024}×{tpl.base_height || 1024}
+                  </span>
+                </div>
+
+                <h3 className="text-lg font-bold text-white group-hover:text-rail-amber transition-colors">
+                  {tpl.name}
+                </h3>
+
+                {tpl.target_texture_name && (
+                  <p className="text-xs font-mono text-cyan-300">
+                    📄 {tpl.target_texture_name}.dds
+                  </p>
+                )}
+
+                <p className="line-clamp-2 text-xs leading-relaxed text-slate-400">
+                  {tpl.description || "Customize train number, destination names, and export ready-to-use .dds texture in Board Studio."}
+                </p>
+              </div>
+
+              <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-3">
+                <span className="text-sm font-black text-white">
+                  {tpl.is_paid ? `₹${tpl.price || "0"}` : "Free"}
+                </span>
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-rail-amber">
+                  Customize in Studio <ArrowRight size={14} />
+                </span>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
 
       {/* Asset Grid */}
       {assets.length ? (
@@ -66,7 +146,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
             <AssetCard key={asset.id} asset={asset} />
           ))}
         </div>
-      ) : (
+      ) : boardTemplates.length === 0 ? (
         <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-12 text-center text-slate-300">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/[0.04] text-slate-400">
             <TrainFront size={32} />
@@ -85,7 +165,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
             </Link>
           )}
         </div>
-      )}
+      ) : null}
     </PageShell>
   );
 }

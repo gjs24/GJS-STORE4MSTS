@@ -1436,7 +1436,12 @@ def current_user(request):
 
 
 class CategoryViewSet(viewsets.ModelViewSet):
-    queryset = Category.objects.annotate(asset_count=Count("assets")).filter(is_active=True)
+    queryset = (
+        Category.objects.annotate(
+            asset_count=Count("assets", filter=Q(assets__is_published=True))
+        )
+        .filter(is_active=True)
+    )
     serializer_class = CategorySerializer
     permission_classes = [IsAdminOrReadOnly]
     lookup_field = "slug"
