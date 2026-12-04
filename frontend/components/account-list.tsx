@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BookOpen, Download, FileText, PackageCheck, ShoppingCart, Sparkles, TrainFront, Trash2 } from "lucide-react";
+import { BookOpen, Download, FileText, PackageCheck, Printer, ShoppingCart, Sparkles, TrainFront, Trash2 } from "lucide-react";
 import { PriceDisplay } from "@/components/price-display";
 import { formatVersion, type Asset, type AssetFeatureAddon } from "@/lib/api";
 import { downloadAsset, downloadAddon, downloadInvoice, removeFromWishlist, type DownloadLog, type StoreOrder, type WishlistItem, userGet, verifyPayment } from "@/lib/store-api";
@@ -151,11 +151,19 @@ export function AccountList({ type }: AccountListProps) {
     }
   }
 
-  async function handleInvoice(orderId: number) {
+  async function handleInvoice(orderId: number, openForPrint = false) {
     setBusyId(orderId);
-    setMessage("Preparing invoice...");
+    setMessage(openForPrint ? "Opening printable invoice..." : "Preparing invoice...");
     try {
       const invoice = await downloadInvoice(orderId);
+      if (openForPrint) {
+        const win = window.open(invoice.url, "_blank");
+        if (win) {
+          setMessage("Invoice opened in new tab — press Ctrl+P or click Print.");
+          if (invoice.revoke) setTimeout(invoice.revoke, 60000);
+          return;
+        }
+      }
       const link = document.createElement("a");
       link.href = invoice.url;
       link.download = invoice.filename || `GJS-${orderId}-invoice.pdf`;
@@ -325,14 +333,25 @@ export function AccountList({ type }: AccountListProps) {
               {type === "purchases" && (
                 <>
                   {row.downloadEnabled && (
-                    <button
-                      onClick={() => handleInvoice(row.id)}
-                      disabled={busyId === row.id}
-                      className="flex items-center gap-1.5 rounded-lg border border-white/10 px-3.5 py-2 text-xs font-semibold text-slate-200 transition-colors hover:border-white/20 hover:text-white disabled:opacity-60"
-                    >
-                      <FileText size={15} />
-                      <span>Invoice</span>
-                    </button>
+                    <>
+                      <button
+                        onClick={() => handleInvoice(row.id)}
+                        disabled={busyId === row.id}
+                        className="flex items-center gap-1.5 rounded-lg border border-white/10 px-3.5 py-2 text-xs font-semibold text-slate-200 transition-colors hover:border-white/20 hover:text-white disabled:opacity-60"
+                      >
+                        <FileText size={15} />
+                        <span>Invoice</span>
+                      </button>
+                      <button
+                        onClick={() => handleInvoice(row.id, true)}
+                        disabled={busyId === row.id}
+                        className="flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-slate-200 transition-colors hover:border-white/20 hover:text-white disabled:opacity-60"
+                        title="Open & Print Invoice"
+                      >
+                        <Printer size={15} />
+                        <span>Print</span>
+                      </button>
+                    </>
                   )}
 
                   {row.assetAddon ? (

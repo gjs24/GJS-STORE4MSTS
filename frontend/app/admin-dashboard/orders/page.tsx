@@ -11,6 +11,7 @@ import {
   Copy,
   FileText,
   Lock,
+  Printer,
   Search,
   Shield,
   ShieldAlert,
@@ -646,10 +647,17 @@ function OrdersContent() {
     setTimeout(() => setCopiedUtr(null), 2000);
   }
 
-  async function handleAdminInvoice(orderId: number) {
+  async function handleAdminInvoice(orderId: number, openForPrint = false) {
     setDownloadingInvoiceId(orderId);
     try {
       const invoice = await downloadAdminInvoice(orderId);
+      if (openForPrint) {
+        const win = window.open(invoice.url, "_blank");
+        if (win) {
+          if (invoice.revoke) setTimeout(invoice.revoke, 60000);
+          return;
+        }
+      }
       const link = document.createElement("a");
       link.href = invoice.url;
       link.download = invoice.filename;
@@ -989,15 +997,26 @@ function OrdersContent() {
                   </button>
 
                   {order.status === "PAID" || order.status === "APPROVED" ? (
-                    <button
-                      type="button"
-                      disabled={downloadingInvoiceId === order.id}
-                      onClick={() => handleAdminInvoice(order.id)}
-                      className="rounded border border-white/10 p-1.5 text-slate-400 hover:bg-white/10 hover:text-white disabled:opacity-40"
-                      title="Download official PDF invoice"
-                    >
-                      <FileText size={14} />
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        disabled={downloadingInvoiceId === order.id}
+                        onClick={() => handleAdminInvoice(order.id)}
+                        className="rounded border border-white/10 p-1.5 text-slate-400 hover:bg-white/10 hover:text-white disabled:opacity-40"
+                        title="Download official PDF invoice"
+                      >
+                        <FileText size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={downloadingInvoiceId === order.id}
+                        onClick={() => handleAdminInvoice(order.id, true)}
+                        className="rounded border border-white/10 p-1.5 text-slate-400 hover:bg-white/10 hover:text-white disabled:opacity-40"
+                        title="Open & Print official PDF invoice"
+                      >
+                        <Printer size={14} />
+                      </button>
+                    </>
                   ) : null}
 
                   {(order.status === "PENDING" || order.status === "VERIFICATION_PENDING" || order.status === "FAILED" || order.status === "REJECTED") ? (

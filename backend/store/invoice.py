@@ -2,6 +2,15 @@ import io
 import html
 from django.utils import timezone
 
+def _resolve_customer_phone(order):
+    phone = (getattr(order, "customer_phone", "") or "").strip()
+    if not phone and getattr(order, "user", None):
+        profile = getattr(order.user, "profile", None)
+        if profile:
+            phone = (getattr(profile, "phone_number", "") or "").strip()
+    return phone
+
+
 def generate_invoice_pdf(order):
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import letter
@@ -148,6 +157,7 @@ def generate_invoice_pdf(order):
     customer_name = safe(order.user.get_full_name() or order.user.username)
     username = safe(order.user.username)
     email = safe(order.user.email or "No email provided")
+    mobile = safe(_resolve_customer_phone(order) or "Not provided")
     if order.asset:
         asset_title = safe(order.asset.title)
         asset_version = safe(order.asset.version or "1.0")
@@ -209,6 +219,7 @@ def generate_invoice_pdf(order):
         Paragraph(f"<b>{customer_name}</b>", body_bold),
         Paragraph(f"Username: @{username}", body_regular),
         Paragraph(f"Email: {email}", body_regular),
+        Paragraph(f"Mobile: {mobile}", body_regular),
     ]
 
     payment_content = [
@@ -341,6 +352,7 @@ def generate_invoice_html(order):
     customer_name = safe(order.user.get_full_name() or order.user.username)
     username = safe(order.user.username)
     email = safe(order.user.email or "No email provided")
+    mobile = safe(_resolve_customer_phone(order) or "Not provided")
     if order.asset:
         asset_title = safe(order.asset.title)
         asset_version = safe(order.asset.version or "1.0")
@@ -575,6 +587,7 @@ def generate_invoice_html(order):
       <div><strong>{customer_name}</strong></div>
       <div>Username: @{username}</div>
       <div>Email: {email}</div>
+      <div>Mobile: {mobile}</div>
     </div>
     <div class="card">
       <h3>Payment & Fulfillment</h3>
