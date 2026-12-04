@@ -479,6 +479,8 @@ class AssetListSerializer(serializers.ModelSerializer):
             "combo_remaining_discount_percent",
             "combo_min_prorated_price",
             "combo_max_buyers",
+            "combo_manual_remaining_enabled",
+            "combo_manual_remaining_slots",
             "combo_starts_at",
             "combo_ends_at",
             "combo_audience",

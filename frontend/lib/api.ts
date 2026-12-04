@@ -177,6 +177,8 @@ export type Asset = {
   combo_unowned_value?: string;
   combo_owned_value?: string;
   combo_max_buyers?: number;
+  combo_manual_remaining_enabled?: boolean;
+  combo_manual_remaining_slots?: number | null;
   combo_starts_at?: string | null;
   combo_ends_at?: string | null;
   combo_audience?: "ALL" | "EXISTING_ONLY" | "NEW_ONLY";

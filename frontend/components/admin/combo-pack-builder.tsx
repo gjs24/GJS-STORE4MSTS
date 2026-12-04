@@ -18,6 +18,8 @@ export type ComboPackConfig = {
   combo_remaining_discount_percent: number;
   combo_min_prorated_price: string;
   combo_max_buyers: number;
+  combo_manual_remaining_enabled: boolean;
+  combo_manual_remaining_slots: string;
   combo_starts_at: string;
   combo_ends_at: string;
   combo_audience: "ALL" | "EXISTING_ONLY" | "NEW_ONLY";
@@ -39,6 +41,8 @@ export const DEFAULT_COMBO_PACK_CONFIG: ComboPackConfig = {
   combo_remaining_discount_percent: 15,
   combo_min_prorated_price: "0.00",
   combo_max_buyers: 0,
+  combo_manual_remaining_enabled: false,
+  combo_manual_remaining_slots: "",
   combo_starts_at: "",
   combo_ends_at: "",
   combo_audience: "ALL",
@@ -62,6 +66,11 @@ export function comboConfigFromAsset(data: Asset): ComboPackConfig {
     combo_remaining_discount_percent: Number(data.combo_remaining_discount_percent ?? 15),
     combo_min_prorated_price: data.combo_min_prorated_price ? String(data.combo_min_prorated_price) : "0.00",
     combo_max_buyers: Number(data.combo_max_buyers || 0),
+    combo_manual_remaining_enabled: Boolean(data.combo_manual_remaining_enabled),
+    combo_manual_remaining_slots:
+      data.combo_manual_remaining_slots !== null && data.combo_manual_remaining_slots !== undefined
+        ? String(data.combo_manual_remaining_slots)
+        : "",
     combo_starts_at: data.combo_starts_at ? formatDateTimeLocal(data.combo_starts_at) : "",
     combo_ends_at: data.combo_ends_at ? formatDateTimeLocal(data.combo_ends_at) : "",
     combo_audience: data.combo_audience || "ALL",
@@ -88,6 +97,13 @@ export function appendComboPackFormData(formData: FormData, config: ComboPackCon
   );
   formData.set("combo_min_prorated_price", config.combo_min_prorated_price.trim() || "0.00");
   formData.set("combo_max_buyers", String(Math.max(0, Number(config.combo_max_buyers) || 0)));
+  formData.set("combo_manual_remaining_enabled", String(Boolean(config.combo_manual_remaining_enabled)));
+  formData.set(
+    "combo_manual_remaining_slots",
+    config.combo_manual_remaining_slots.trim() !== ""
+      ? String(Math.max(0, Math.floor(Number(config.combo_manual_remaining_slots) || 0)))
+      : ""
+  );
   formData.set("combo_starts_at", config.combo_starts_at ? toIsoDateTimeOrEmpty(config.combo_starts_at) : "");
   formData.set("combo_ends_at", config.combo_ends_at ? toIsoDateTimeOrEmpty(config.combo_ends_at) : "");
   formData.set("combo_audience", config.combo_audience);
@@ -391,6 +407,55 @@ export function ComboPackBuilder({
                   className="mt-1 w-full rounded border border-white/10 bg-black/50 px-3 py-2 text-sm text-white"
                 />
               </label>
+            </div>
+
+            {/* Optional Manual Remaining Slots Display Override */}
+            <div className="rounded-lg border border-white/10 bg-black/35 p-3 space-y-2.5">
+              <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={config.combo_manual_remaining_enabled}
+                  onChange={(e) =>
+                    onChange({ ...config, combo_manual_remaining_enabled: e.target.checked })
+                  }
+                  className="mt-0.5 h-4 w-4 accent-amber-500"
+                />
+                <div>
+                  <span className="text-xs font-semibold text-amber-200 block">
+                    Manual Remaining Slots Override (Urgency Display)
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    Manually display fewer remaining slots (e.g. 6/10 instead of 10/10) without affecting real sales or Total Sale Revenue. Disable anytime to show real remaining slots.
+                  </span>
+                </div>
+              </label>
+
+              {config.combo_manual_remaining_enabled && (
+                <div className="grid gap-2 sm:grid-cols-2 items-center pt-1">
+                  <label className="block">
+                    <span className="text-xs text-slate-300">
+                      Show Remaining Slots {config.combo_max_buyers > 0 ? `(out of ${config.combo_max_buyers})` : "(Set Max Buyers > 0 above)"}
+                    </span>
+                    <input
+                      type="number"
+                      min="0"
+                      max={config.combo_max_buyers > 0 ? config.combo_max_buyers : undefined}
+                      value={config.combo_manual_remaining_slots}
+                      placeholder={config.combo_max_buyers > 0 ? `e.g. ${Math.max(1, config.combo_max_buyers - 3)}` : "e.g. 6"}
+                      onChange={(e) =>
+                        onChange({
+                          ...config,
+                          combo_manual_remaining_slots: e.target.value,
+                        })
+                      }
+                      className="mt-1 w-full rounded border border-amber-400/30 bg-black/50 px-3 py-1.5 text-sm text-white"
+                    />
+                  </label>
+                  <p className="text-[11px] text-amber-200/80">
+                    Buyers will see <strong>{config.combo_manual_remaining_slots || "0"} / {config.combo_max_buyers || "0"} left</strong> while revenue stays 100% real.
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 

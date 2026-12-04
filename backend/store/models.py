@@ -267,6 +267,15 @@ class Asset(models.Model):
         default=0,
         help_text="Maximum number of buyers allowed for this Pass/Combo (0 = unlimited).",
     )
+    combo_manual_remaining_enabled = models.BooleanField(
+        default=False,
+        help_text="Enable manual remaining slots display override without affecting real sales revenue.",
+    )
+    combo_manual_remaining_slots = models.PositiveIntegerField(
+        blank=True,
+        null=True,
+        help_text="Manual remaining slots shown to buyers when override is enabled (e.g. 6 out of 10).",
+    )
     combo_starts_at = models.DateTimeField(
         blank=True,
         null=True,
