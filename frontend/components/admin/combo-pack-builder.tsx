@@ -142,6 +142,8 @@ interface ComboPackBuilderProps {
   boardTemplates: Array<{ id: string; name: string; price?: string | number; is_paid?: boolean }>;
   currentAssetId?: number;
   sellingPrice?: number;
+  realSoldCount?: number;
+  realSlotsRemaining?: number | null;
 }
 
 export function ComboPackBuilder({
@@ -151,6 +153,8 @@ export function ComboPackBuilder({
   boardTemplates,
   currentAssetId,
   sellingPrice = 0,
+  realSoldCount,
+  realSlotsRemaining,
 }: ComboPackBuilderProps) {
   const [assetSearch, setAssetSearch] = useState("");
 
@@ -429,6 +433,21 @@ export function ComboPackBuilder({
                   </span>
                 </div>
               </label>
+
+              {config.combo_max_buyers > 0 && (
+                <div className="rounded border border-emerald-500/30 bg-emerald-950/25 px-3 py-2 text-xs text-emerald-200 flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    <strong>Original Real Remaining (Admin Only):</strong>{" "}
+                    {realSlotsRemaining !== undefined && realSlotsRemaining !== null
+                      ? realSlotsRemaining
+                      : Math.max(0, config.combo_max_buyers - (realSoldCount ?? 0))}{" "}
+                    / {config.combo_max_buyers} slots
+                  </span>
+                  <span className="text-emerald-300/85">
+                    Real Paid Buyers: <strong>{realSoldCount ?? 0}</strong>
+                  </span>
+                </div>
+              )}
 
               {config.combo_manual_remaining_enabled && (
                 <div className="grid gap-2 sm:grid-cols-2 items-center pt-1">

@@ -188,6 +188,7 @@ export type Asset = {
   combo_existing_user_price?: string | null;
   combo_sold_count?: number;
   combo_slots_remaining?: number | null;
+  combo_real_slots_remaining?: number | null;
   combo_user_qualifies_existing?: boolean;
   combo_existing_user_price_applied?: boolean;
   combo_buy_blocked_reason?: string;

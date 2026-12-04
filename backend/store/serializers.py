@@ -384,6 +384,7 @@ class AssetListSerializer(serializers.ModelSerializer):
     combo_owned_count = serializers.SerializerMethodField()
     combo_sold_count = serializers.SerializerMethodField()
     combo_slots_remaining = serializers.SerializerMethodField()
+    combo_real_slots_remaining = serializers.SerializerMethodField()
     combo_user_qualifies_existing = serializers.SerializerMethodField()
     combo_existing_user_price_applied = serializers.SerializerMethodField()
     combo_buy_blocked_reason = serializers.SerializerMethodField()
@@ -490,6 +491,7 @@ class AssetListSerializer(serializers.ModelSerializer):
             "combo_existing_user_price",
             "combo_sold_count",
             "combo_slots_remaining",
+            "combo_real_slots_remaining",
             "combo_user_qualifies_existing",
             "combo_existing_user_price_applied",
             "combo_buy_blocked_reason",
@@ -575,6 +577,11 @@ class AssetListSerializer(serializers.ModelSerializer):
             ret["combo_owned_count"] = len(combo_info["owned_ids"])
             ret["combo_sold_count"] = combo_info["sold_count"]
             ret["combo_slots_remaining"] = combo_info["slots_remaining"]
+            is_staff_user = bool(user and user.is_authenticated and user.is_staff)
+            if is_staff_user:
+                ret["combo_real_slots_remaining"] = combo_info["real_slots_remaining"]
+            else:
+                ret.pop("combo_real_slots_remaining", None)
             ret["combo_user_qualifies_existing"] = combo_info["user_qualifies_existing"]
             ret["combo_existing_user_price_applied"] = combo_info["existing_user_price_applied"]
             ret["combo_buy_blocked_reason"] = combo_info["buy_blocked_reason"]
@@ -672,6 +679,15 @@ class AssetListSerializer(serializers.ModelSerializer):
         if not getattr(obj, "is_combo_pack", False):
             return None
         return self._get_combo_pricing_cached(obj)["slots_remaining"]
+
+    def get_combo_real_slots_remaining(self, obj):
+        request = self.context.get("request")
+        user = getattr(request, "user", None) if request else None
+        if not (user and user.is_authenticated and user.is_staff):
+            return None
+        if not getattr(obj, "is_combo_pack", False):
+            return None
+        return self._get_combo_pricing_cached(obj)["real_slots_remaining"]
 
     def get_combo_user_qualifies_existing(self, obj):
         if not getattr(obj, "is_combo_pack", False):

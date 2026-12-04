@@ -1098,6 +1098,8 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
           boardTemplates={boardTemplates}
           currentAssetId={asset.id}
           sellingPrice={isFree ? 0 : Number(asset.price || 0)}
+          realSoldCount={asset.combo_sold_count}
+          realSlotsRemaining={asset.combo_real_slots_remaining}
         />
         <Preview3DEditor
           enabled={has3dPreview}
