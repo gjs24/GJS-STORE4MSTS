@@ -114,7 +114,15 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
           target="_blank"
           rel="noopener noreferrer"
           className="btn-nav-switch"
-          style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+          style={{
+            textDecoration: 'none',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
+            background: 'rgba(245, 158, 11, 0.16)',
+            borderColor: 'rgba(245, 158, 11, 0.45)',
+            color: '#fde68a',
+          }}
           title="Open Board Studio PDF User Manual"
         >
           <FileText size={14} /> PDF Manual

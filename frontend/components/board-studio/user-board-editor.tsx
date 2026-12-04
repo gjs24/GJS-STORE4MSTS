@@ -24,7 +24,8 @@ import {
   Store,
   ShoppingCart,
   ShieldCheck,
-  Package
+  Package,
+  FileText
 } from 'lucide-react';
 
 interface UserBoardEditorProps {
@@ -624,6 +625,23 @@ export const UserBoardEditor: React.FC<UserBoardEditorProps> = ({
           >
             <BookmarkPlus size={14} /> Save to My Store
           </button>
+
+          {/* Quick Action: Open PDF User Manual */}
+          <a
+            href="/manuals/board-studio-user-manual.pdf"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-save-to-my-store"
+            style={{
+              textDecoration: 'none',
+              background: 'rgba(245, 158, 11, 0.16)',
+              border: '1px solid rgba(245, 158, 11, 0.45)',
+              color: '#fde68a',
+            }}
+            title="Open Board Studio Step-by-Step PDF User Manual"
+          >
+            <FileText size={14} /> PDF Manual
+          </a>
         </div>
 
         {/* Style / Theme Variations Selector */}
