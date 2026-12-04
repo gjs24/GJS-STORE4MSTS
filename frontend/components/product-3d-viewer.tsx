@@ -307,31 +307,53 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
         </div>
       </div>
 
-      {/* Sub-Variant Selector Strip (shown when active coach/group has 2+ variations) */}
-      {activeGroup && activeGroup.items.length > 1 && (
-        <div className="z-10 flex items-center gap-1.5 overflow-x-auto border-b border-white/10 bg-black/60 px-3 py-1.5 backdrop-blur-md">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0">
-            Variation:
-          </span>
-          {activeGroup.items.map((variant) => (
-            <button
-              key={variant.id}
-              type="button"
-              onClick={() => selectVariant(variant)}
-              className={`shrink-0 rounded border px-2 py-0.5 text-[11px] font-semibold transition ${
-                variant.id === activeVariant.id
-                  ? "border-cyan-400 bg-cyan-500/25 text-cyan-100"
-                  : "border-white/10 bg-white/5 text-slate-300 hover:bg-white/15 hover:text-white"
-              }`}
-            >
-              {variant.label}
-            </button>
-          ))}
-        </div>
-      )}
-
       {/* Interactive Stage */}
       <div className="relative flex-1 w-full min-h-0 flex items-center justify-center">
+        {/* Floating Sub-Variant Selector (does not shrink the 16:9 viewport) */}
+        {activeGroup && activeGroup.items.length > 1 && (
+          <div className="z-10 absolute top-2.5 left-2.5 max-w-[calc(100%-1.25rem)] flex flex-wrap items-center gap-1 rounded-lg border border-white/15 bg-black/75 px-2 py-1 backdrop-blur-md shadow-lg">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-0.5">
+              Variation:
+            </span>
+            {activeGroup.items.map((variant) => (
+              <button
+                key={variant.id}
+                type="button"
+                onClick={() => selectVariant(variant)}
+                className={`rounded border px-2 py-0.5 text-[11px] font-semibold transition ${
+                  variant.id === activeVariant.id
+                    ? "border-cyan-400 bg-cyan-500/25 text-cyan-100"
+                    : "border-white/10 bg-white/5 text-slate-300 hover:bg-white/15 hover:text-white"
+                }`}
+              >
+                {variant.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Floating Multi-Interior Switcher when a coach has 2+ interior panoramas */}
+        {isPanorama && interiorPanoramas.length > 1 && (
+          <div className="z-10 absolute top-2.5 right-2.5 max-w-[calc(100%-1.25rem)] flex flex-wrap items-center gap-1 rounded-lg border border-emerald-400/25 bg-black/75 px-2 py-1 backdrop-blur-md shadow-lg">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 mr-0.5">
+              Interior:
+            </span>
+            {interiorPanoramas.map((item, idx) => (
+              <button
+                key={`${item.label}-${idx}`}
+                type="button"
+                onClick={() => setInteriorIndex(idx)}
+                className={`rounded border px-2 py-0.5 text-[11px] font-semibold transition ${
+                  idx === safeInteriorIndex
+                    ? "border-emerald-400 bg-emerald-500/25 text-emerald-100"
+                    : "border-white/10 bg-white/5 text-slate-300 hover:bg-white/15 hover:text-white"
+                }`}
+              >
+                {item.label || `Interior ${idx + 1}`}
+              </button>
+            ))}
+          </div>
+        )}
         {isPanorama ? (
           <div className="relative h-full w-full">
             <div ref={panoContainerRef} className="h-full w-full" />
@@ -443,29 +465,6 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
           </>
         )}
       </div>
-
-      {/* Multi-Interior Switcher Strip when a coach has 2+ interior panoramas */}
-      {isPanorama && interiorPanoramas.length > 1 && (
-        <div className="z-10 flex items-center gap-1.5 overflow-x-auto border-t border-white/10 bg-black/80 px-3 py-2 backdrop-blur-md">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 shrink-0">
-            Interior:
-          </span>
-          {interiorPanoramas.map((item, idx) => (
-            <button
-              key={`${item.label}-${idx}`}
-              type="button"
-              onClick={() => setInteriorIndex(idx)}
-              className={`shrink-0 rounded border px-2.5 py-0.5 text-[11px] font-semibold transition ${
-                idx === safeInteriorIndex
-                  ? "border-emerald-400 bg-emerald-500/25 text-emerald-100"
-                  : "border-white/10 bg-white/5 text-slate-300 hover:bg-white/15 hover:text-white"
-              }`}
-            >
-              {item.label || `Interior ${idx + 1}`}
-            </button>
-          ))}
-        </div>
-      )}
 
       {/* Camera Preset Strip for 3D GLB mode */}
       {!isTurntable && !isPanorama && (
