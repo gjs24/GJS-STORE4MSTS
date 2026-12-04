@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { X, ShieldCheck, UserCheck, Sparkles, FileCode, CheckCircle2 } from 'lucide-react';
+import { X, ShieldCheck, UserCheck, Sparkles, FileCode, CheckCircle2, FileText } from 'lucide-react';
 
 interface HelpModalProps {
   isOpen: boolean;
@@ -64,7 +64,16 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
           </div>
         </div>
 
-        <div className="modal-actions" style={{ padding: '16px 24px', display: 'flex', justifyContent: 'flex-end' }}>
+        <div className="modal-actions" style={{ padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+          <a
+            href="/manuals/board-studio-user-manual.pdf"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-secondary"
+            style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.2)', color: '#fde68a', fontSize: 13, fontWeight: 600 }}
+          >
+            <FileText size={15} /> Open PDF User Manual
+          </a>
           <button type="button" className="btn-primary" onClick={onClose}>
             Got it, let's design!
           </button>

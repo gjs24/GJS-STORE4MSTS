@@ -4,7 +4,7 @@ import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { CurrentUser } from '@/lib/api';
-import { ShieldCheck, UserCheck, LogOut, TrainFront, HelpCircle, Store, BookmarkPlus, ArrowLeft, PackageCheck } from 'lucide-react';
+import { ShieldCheck, UserCheck, LogOut, TrainFront, HelpCircle, Store, BookmarkPlus, ArrowLeft, PackageCheck, FileText } from 'lucide-react';
 import { clearAuth } from '@/lib/api';
 
 interface StudioNavbarProps {
@@ -107,6 +107,18 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
             </>
           )}
         </div>
+
+        {/* PDF User Manual button */}
+        <a
+          href="/manuals/board-studio-user-manual.pdf"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-nav-switch"
+          style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+          title="Open Board Studio PDF User Manual"
+        >
+          <FileText size={14} /> PDF Manual
+        </a>
 
         {/* Help button */}
         <button
