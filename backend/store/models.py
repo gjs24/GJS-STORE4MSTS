@@ -429,18 +429,9 @@ class Asset(models.Model):
             self.user_update_unlocks.get_or_create(user=user, version=effective_version)
             return True, False
 
-        # Combo Pack / Season Pass owners with auto-grant future items (or when no release cutoff is set) get updates unlocked
-        if Order.objects.filter(
-            user=user,
-            asset__is_combo_pack=True,
-            asset__combo_items=self,
-            status__in=["PAID", "APPROVED"],
-            download_enabled=True,
-        ).filter(
-            models.Q(asset__combo_auto_grant_future_items=True) | models.Q(created_at__gte=self.update_released_at)
-            if self.update_released_at
-            else models.Q()
-        ).exclude(status="BLOCKED").exists():
+        # Any active Combo Pack / Season Pass owner (Order or Pack Special Access) gets the included update unlocked
+        from .combo_packs import user_has_combo_pack_access
+        if user_has_combo_pack_access(user, self):
             self.user_update_unlocks.get_or_create(user=user, version=effective_version)
             return True, False
 
