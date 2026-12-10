@@ -376,6 +376,7 @@ class Asset(models.Model):
         has_paid_base = self.orders.filter(
             user=user,
             status__in=["PAID", "APPROVED"],
+            download_enabled=True,
         ).exclude(status="BLOCKED").exists()
 
         if not has_paid_base:
@@ -384,6 +385,7 @@ class Asset(models.Model):
                 asset__is_combo_pack=True,
                 asset__combo_items=self,
                 status__in=["PAID", "APPROVED"],
+                download_enabled=True,
             ).exclude(status="BLOCKED").exists()
             if not has_paid_pack:
                 return False, False
@@ -424,6 +426,21 @@ class Asset(models.Model):
             ).exclude(status="BLOCKED").exists()
         ):
             # Auto-unlock for new buyers who purchased after update release
+            self.user_update_unlocks.get_or_create(user=user, version=effective_version)
+            return True, False
+
+        # Combo Pack / Season Pass owners with auto-grant future items (or when no release cutoff is set) get updates unlocked
+        if Order.objects.filter(
+            user=user,
+            asset__is_combo_pack=True,
+            asset__combo_items=self,
+            status__in=["PAID", "APPROVED"],
+            download_enabled=True,
+        ).filter(
+            models.Q(asset__combo_auto_grant_future_items=True) | models.Q(created_at__gte=self.update_released_at)
+            if self.update_released_at
+            else models.Q()
+        ).exclude(status="BLOCKED").exists():
             self.user_update_unlocks.get_or_create(user=user, version=effective_version)
             return True, False
 
