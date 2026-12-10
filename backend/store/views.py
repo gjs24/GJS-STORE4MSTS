@@ -3488,10 +3488,21 @@ def addon_download_by_id(request, pk):
             },
             status=status.HTTP_403_FORBIDDEN,
         )
+    has_pack_addon_access = Order.objects.filter(
+        user=request.user,
+        asset__is_combo_pack=True,
+        asset__combo_items=addon.asset,
+        asset__combo_include_addons=True,
+        asset__combo_auto_grant_future_items=True,
+        status__in=DOWNLOAD_READY_STATUSES,
+        download_enabled=True,
+    ).exclude(status=Order.Status.BLOCKED).exists()
+
     allowed = (
         is_staff
         or user_has_special_access(request.user, addon.asset)
         or UserAssetAddonUnlock.objects.filter(user=request.user, addon=addon).exists()
+        or has_pack_addon_access
     )
     if not allowed:
         return Response(

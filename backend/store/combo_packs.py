@@ -21,6 +21,7 @@ def user_owns_asset_directly(user, asset) -> bool:
             user=user,
             asset=asset,
             status__in=[Order.Status.PAID, Order.Status.APPROVED],
+            download_enabled=True,
         )
         .exclude(status=Order.Status.BLOCKED)
         .exists()
@@ -38,6 +39,7 @@ def user_has_combo_pack_access(user, asset) -> bool:
             asset__is_combo_pack=True,
             asset__combo_items=asset,
             status__in=[Order.Status.PAID, Order.Status.APPROVED],
+            download_enabled=True,
         )
         .exclude(status=Order.Status.BLOCKED)
         .exists()
