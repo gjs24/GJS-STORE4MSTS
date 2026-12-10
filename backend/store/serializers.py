@@ -817,6 +817,8 @@ class AssetListSerializer(serializers.ModelSerializer):
         ).count()
 
     def get_user_has_prebooked(self, obj):
+        if not getattr(obj, "is_upcoming", False):
+            return False
         request = self.context.get("request")
         user = getattr(request, "user", None) if request else None
         if not user or not user.is_authenticated:

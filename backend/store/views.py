@@ -27,7 +27,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework import generics, permissions, serializers, status, viewsets
-from .combo_packs import calculate_combo_pack_pricing, grant_combo_pack_unlocks
+from .combo_packs import calculate_combo_pack_pricing, grant_combo_pack_unlocks, user_owns_asset_or_pack
 from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
@@ -3250,17 +3250,13 @@ def create_download_response(request, asset):
             status=status.HTTP_403_FORBIDDEN,
         )
 
-    has_paid_order = Order.objects.filter(
-        user=request.user,
-        asset=asset,
-        status__in=DOWNLOAD_READY_STATUSES,
-    ).exclude(status=Order.Status.BLOCKED).exists()
+    has_paid_access = user_owns_asset_or_pack(request.user, asset)
 
     allowed = (
         is_staff
         or (asset.is_free and not asset.distribution_stopped)
         or user_has_special_access(request.user, asset)
-        or has_paid_order
+        or has_paid_access
     )
     if not allowed:
         if asset.distribution_stopped and asset.is_free:

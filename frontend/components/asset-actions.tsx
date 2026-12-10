@@ -68,7 +68,7 @@ export function AssetActions({ asset }: { asset: Asset }) {
     activeAsset.prebooking_enabled && isUpcoming && !isPrebookingPending && !isPrebookingClosed
   );
 
-  const hasPrebooked = Boolean(activeAsset.user_has_prebooked);
+  const hasPrebooked = Boolean(activeAsset.user_has_prebooked && isUpcoming);
   const pbUnlockMs = activeAsset.prebooking_download_unlock_at
     ? new Date(activeAsset.prebooking_download_unlock_at).getTime()
     : NaN;
