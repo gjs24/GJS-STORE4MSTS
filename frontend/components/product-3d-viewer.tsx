@@ -142,7 +142,9 @@ export function Product3DViewer({ variants, title, compact = false }: Product3DV
       autoRotate: 0,
       compass: false,
       showControls: false,
-      hfov: 95,
+      hfov: 82,
+      minHfov: 40,
+      maxHfov: 110,
     });
     panoViewerRef.current = viewer;
     return () => {
