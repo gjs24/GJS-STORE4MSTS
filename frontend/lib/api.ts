@@ -9,13 +9,17 @@ export function formatVersion(version?: string | null): string {
 export function normalizeImageUrl(url?: string | null): string {
   const trimmed = (url || "").trim();
   if (!trimmed) return "";
-  const driveFileMatch = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
+  const driveFileMatch = trimmed.match(/drive\.google\.com\/(?:file\/(?:u\/\d+\/)?d|d)\/([a-zA-Z0-9_-]+)/i);
   if (driveFileMatch?.[1]) {
     return `https://lh3.googleusercontent.com/d/${driveFileMatch[1]}=s0`;
   }
   const driveIdMatch = trimmed.match(/(?:drive\.google\.com|drive\.usercontent\.google\.com)\/(?:uc|open|thumbnail|download)\b[^#]*?[?&]id=([a-zA-Z0-9_-]+)/i);
   if (driveIdMatch?.[1]) {
     return `https://lh3.googleusercontent.com/d/${driveIdMatch[1]}=s0`;
+  }
+  const lh3BareMatch = trimmed.match(/^https?:\/\/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)$/i);
+  if (lh3BareMatch?.[1]) {
+    return `https://lh3.googleusercontent.com/d/${lh3BareMatch[1]}=s0`;
   }
   const ghBlobMatch = trimmed.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+)$/i);
   if (ghBlobMatch) {
