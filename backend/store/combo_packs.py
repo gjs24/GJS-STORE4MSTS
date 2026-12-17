@@ -112,17 +112,18 @@ def calculate_combo_pack_pricing(pack_asset, base_effective_price: Decimal, user
         .count()
     )
     max_buyers = int(getattr(pack_asset, "combo_max_buyers", 0) or 0)
-    is_sold_out = bool(max_buyers > 0 and sold_count >= max_buyers)
+    real_sold_out = bool(max_buyers > 0 and sold_count >= max_buyers)
     manual_enabled = bool(getattr(pack_asset, "combo_manual_remaining_enabled", False))
     manual_slots = getattr(pack_asset, "combo_manual_remaining_slots", None)
     real_slots_remaining = max(0, max_buyers - sold_count) if max_buyers > 0 else None
     if max_buyers > 0:
         if manual_enabled and manual_slots is not None:
-            slots_remaining = 0 if is_sold_out else min(max_buyers, max(0, int(manual_slots)))
+            slots_remaining = 0 if real_sold_out else min(max_buyers, max(0, int(manual_slots)))
         else:
             slots_remaining = real_slots_remaining
     else:
         slots_remaining = None
+    is_sold_out = bool(real_sold_out or (max_buyers > 0 and slots_remaining == 0))
 
     now = timezone.now()
     starts_at = getattr(pack_asset, "combo_starts_at", None)

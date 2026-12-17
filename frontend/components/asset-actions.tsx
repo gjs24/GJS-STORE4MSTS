@@ -566,7 +566,11 @@ export function AssetActions({ asset }: { asset: Asset }) {
     if (isPurchaseBlockedByDistribution) {
       return activeAsset.distribution_stopped_reason || "Distribution Stopped";
     }
-    if (activeAsset.is_combo_pack && !activeAsset.can_download && activeAsset.combo_buy_blocked_reason) {
+    if (
+      activeAsset.is_combo_pack &&
+      !activeAsset.can_download &&
+      (activeAsset.combo_buy_blocked_reason || (activeAsset.combo_max_buyers && activeAsset.combo_slots_remaining === 0))
+    ) {
       if (activeAsset.combo_max_buyers && activeAsset.combo_slots_remaining === 0) {
         return "Pass Sold Out";
       }
@@ -908,7 +912,12 @@ export function AssetActions({ asset }: { asset: Asset }) {
             busy ||
             isPrebookingSoldOut ||
             isPurchaseBlockedByDistribution ||
-            Boolean(activeAsset.is_combo_pack && !activeAsset.can_download && activeAsset.combo_buy_blocked_reason)
+            Boolean(
+              activeAsset.is_combo_pack &&
+                !activeAsset.can_download &&
+                (activeAsset.combo_buy_blocked_reason ||
+                  (activeAsset.combo_max_buyers && activeAsset.combo_slots_remaining === 0))
+            )
           }
           className={`rounded px-5 py-3 font-semibold text-white transition disabled:opacity-60 ${
             isPurchaseBlockedByDistribution
