@@ -62,6 +62,7 @@ export default function CreateAssetPage() {
   );
   const [distributionStopDownloads, setDistributionStopDownloads] = useState<boolean>(false);
   const [festivalPrice, setFestivalPrice] = useState<string>("");
+  const [festivalOfferEnabled, setFestivalOfferEnabled] = useState<boolean>(true);
   const [comboConfig, setComboConfig] = useState<ComboPackConfig>(DEFAULT_COMBO_PACK_CONFIG);
   const [sellingPriceInput, setSellingPriceInput] = useState<string>("99.00");
   const [has3dPreview, setHas3dPreview] = useState(false);
@@ -122,6 +123,7 @@ export default function CreateAssetPage() {
       );
       formData.set("distribution_stop_downloads", String(distributionStopDownloads));
       formData.set("festival_price", !isFree && festivalPrice.trim() !== "" ? festivalPrice.trim() : "");
+      formData.set("festival_offer_enabled", String(festivalOfferEnabled));
       appendComboPackFormData(formData, comboConfig);
       appendPreview3DFormData(formData, has3dPreview, preview3dModels);
       formData.set("prebooking_downloads_unlocked", String(prebookingDownloadsUnlocked));
@@ -242,22 +244,35 @@ export default function CreateAssetPage() {
           <input name="price" type="number" min="0" step="0.01" disabled={isFree} value={isFree ? "0.00" : sellingPriceInput} onChange={(e) => setSellingPriceInput(e.target.value)} className="mt-2 w-full rounded border border-white/10 bg-black/40 px-3 py-3 disabled:opacity-50" />
           <span className="mt-1 block text-xs text-slate-500">{isFree ? "Free product price will be saved as ₹0.00." : "Example: 149.00, 349.00, 999.00"}</span>
         </label>
-        <label className="block">
-          <span className="text-sm text-amber-300">Pre-defined Festival Price in ₹ / INR (Optional)</span>
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            disabled={isFree}
-            value={festivalPrice}
-            onChange={(e) => setFestivalPrice(e.target.value)}
-            placeholder="Leave empty to use Festival % discount"
-            className="mt-2 w-full rounded border border-amber-500/30 bg-black/40 px-3 py-3 text-amber-100 disabled:opacity-50"
-          />
-          <span className="mt-1 block text-xs text-slate-500">
-            Applied automatically during active festival themes/schedules (unless overridden per campaign).
+        <div className="block space-y-2">
+          <label className="block">
+            <span className="text-sm text-amber-300">Pre-defined Festival Price in ₹ / INR (Optional)</span>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              disabled={isFree || !festivalOfferEnabled}
+              value={festivalPrice}
+              onChange={(e) => setFestivalPrice(e.target.value)}
+              placeholder="Leave empty to use Festival % discount"
+              className="mt-2 w-full rounded border border-amber-500/30 bg-black/40 px-3 py-3 text-amber-100 disabled:opacity-50"
+            />
+          </label>
+          <label className="flex items-center gap-2 rounded border border-amber-500/25 bg-amber-950/20 px-3 py-2 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={festivalOfferEnabled}
+              onChange={(e) => setFestivalOfferEnabled(e.target.checked)}
+              className="h-4 w-4 accent-amber-500"
+            />
+            <span className="text-xs font-semibold text-amber-200">
+              🎉 Apply Active Festival Offer to This Product
+            </span>
+          </label>
+          <span className="block text-xs text-slate-500">
+            Uncheck to exclude this product from site-wide festival discounts and festival prices.
           </span>
-        </label>
+        </div>
         <label className="block md:col-span-2">
           <span className="text-sm font-semibold text-slate-200">Short description (for product cards & sidebar)</span>
           <input name="short_description" placeholder="One-line product summary for listing cards" className="mt-2 w-full rounded border border-white/10 bg-black/40 px-3 py-3" />

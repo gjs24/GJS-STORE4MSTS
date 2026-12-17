@@ -468,6 +468,7 @@ class AssetListSerializer(serializers.ModelSerializer):
             "distribution_stopped_message",
             "distribution_stop_downloads",
             "festival_price",
+            "festival_offer_enabled",
             "is_combo_pack",
             "combo_pass_type",
             "combo_items",

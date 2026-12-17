@@ -163,6 +163,7 @@ export type Asset = {
   addons?: AssetFeatureAddon[];
   bundle_price?: string;
   user_owns_base?: boolean;
+  festival_offer_enabled?: boolean;
   is_combo_pack?: boolean;
   combo_pass_type?: "COMBO" | "PASS";
   combo_items?: number[];

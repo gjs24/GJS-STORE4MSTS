@@ -78,6 +78,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
   );
   const [distributionStopDownloads, setDistributionStopDownloads] = useState<boolean>(false);
   const [festivalPrice, setFestivalPrice] = useState<string>("");
+  const [festivalOfferEnabled, setFestivalOfferEnabled] = useState<boolean>(true);
 
   useEffect(() => {
     params.then(({ id }) => {
@@ -125,6 +126,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
           setFestivalPrice(
             data.festival_price !== null && data.festival_price !== undefined ? String(data.festival_price) : ""
           );
+          setFestivalOfferEnabled(data.festival_offer_enabled !== false);
           setComboConfig(comboConfigFromAsset(data));
           setHas3dPreview(Boolean(data.has_3d_preview));
           setPreview3dModels(Array.isArray(data.preview_3d_models) ? data.preview_3d_models : []);
@@ -212,6 +214,7 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
     );
     formData.set("distribution_stop_downloads", String(distributionStopDownloads));
     formData.set("festival_price", !isFree && festivalPrice.trim() !== "" ? festivalPrice.trim() : "");
+    formData.set("festival_offer_enabled", String(festivalOfferEnabled));
     appendComboPackFormData(formData, comboConfig);
     appendPreview3DFormData(formData, has3dPreview, preview3dModels);
 
@@ -307,22 +310,35 @@ export default function EditAssetPage({ params }: { params: Promise<{ id: string
           <span className="text-sm text-slate-300">Selling price in ₹ / INR</span>
           <input name="price" type="number" min="0" step="0.01" disabled={isFree} defaultValue={asset.price} className="mt-2 w-full rounded border border-white/10 bg-black/40 px-3 py-3 disabled:opacity-50" />
         </label>
-        <label className="block">
-          <span className="text-sm text-amber-300">Pre-defined Festival Price in ₹ / INR (Optional)</span>
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            disabled={isFree}
-            value={festivalPrice}
-            onChange={(e) => setFestivalPrice(e.target.value)}
-            placeholder="Leave empty to use Festival % discount"
-            className="mt-2 w-full rounded border border-amber-500/30 bg-black/40 px-3 py-3 text-amber-100 disabled:opacity-50"
-          />
-          <span className="mt-1 block text-xs text-slate-500">
-            Applied automatically during active festival themes/schedules (unless overridden per campaign).
+        <div className="block space-y-2">
+          <label className="block">
+            <span className="text-sm text-amber-300">Pre-defined Festival Price in ₹ / INR (Optional)</span>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              disabled={isFree || !festivalOfferEnabled}
+              value={festivalPrice}
+              onChange={(e) => setFestivalPrice(e.target.value)}
+              placeholder="Leave empty to use Festival % discount"
+              className="mt-2 w-full rounded border border-amber-500/30 bg-black/40 px-3 py-3 text-amber-100 disabled:opacity-50"
+            />
+          </label>
+          <label className="flex items-center gap-2 rounded border border-amber-500/25 bg-amber-950/20 px-3 py-2 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={festivalOfferEnabled}
+              onChange={(e) => setFestivalOfferEnabled(e.target.checked)}
+              className="h-4 w-4 accent-amber-500"
+            />
+            <span className="text-xs font-semibold text-amber-200">
+              🎉 Apply Active Festival Offer to This Product
+            </span>
+          </label>
+          <span className="block text-xs text-slate-500">
+            Uncheck to exclude this product from site-wide festival discounts and festival prices.
           </span>
-        </label>
+        </div>
         <label className="block md:col-span-2">
           <span className="text-sm font-semibold text-slate-200">Short description (for product cards & sidebar)</span>
           <input name="short_description" required defaultValue={asset.short_description} className="mt-2 w-full rounded border border-white/10 bg-black/40 px-3 py-3" />

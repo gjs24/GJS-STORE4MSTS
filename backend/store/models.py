@@ -201,6 +201,10 @@ class Asset(models.Model):
         validators=[MinValueValidator(Decimal("0.00"))],
         help_text="Optional pre-defined festival selling price (INR) when a festival offer is active.",
     )
+    festival_offer_enabled = models.BooleanField(
+        default=True,
+        help_text="Enable or disable site-wide festival discounts/offers for this specific product.",
+    )
     is_combo_pack = models.BooleanField(
         default=False,
         db_index=True,

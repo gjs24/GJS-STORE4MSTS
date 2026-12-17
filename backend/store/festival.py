@@ -210,6 +210,9 @@ def calculate_festival_asset_price(asset, regular_public_price, live_festival):
     if not live_festival.get("apply_discount_to_prices", True):
         return regular_price, False, None
 
+    if not getattr(asset, "festival_offer_enabled", True):
+        return regular_price, False, None
+
     asset_prices = live_festival.get("asset_prices") or {}
     candidate_price = None
 
