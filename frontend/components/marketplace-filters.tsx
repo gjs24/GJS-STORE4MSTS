@@ -138,7 +138,7 @@ function ThemedDropdown({ label, value, icon, options, onChange, disabled }: The
       {isOpen && (
         <div
           role="listbox"
-          className="absolute left-0 top-full mt-2 w-full min-w-[210px] max-h-64 overflow-y-auto rounded-xl border border-white/15 bg-[#090e1a]/98 p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.85),0_0_30px_rgba(239,59,45,0.15)] backdrop-blur-2xl z-50 animate-in fade-in zoom-in-95 duration-150"
+          className="viewer-dark-surface absolute left-0 top-full mt-2 w-full min-w-[210px] max-h-64 overflow-y-auto rounded-xl border border-white/15 bg-[#090e1a] p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.9),0_0_30px_rgba(239,59,45,0.15)] z-50 animate-in fade-in zoom-in-95 duration-150"
         >
           <div className="space-y-0.5">
             {options.map((option) => {
